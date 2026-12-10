@@ -1,8 +1,8 @@
 # Assimalign.Cohesion.Database.Sql.Schema
 
-SQL's thin schema package provides one-step `SqlSchema.Compile`, lower-level `SqlSchema.Create` and `SqlSchemaCompiler`, the `ISqlSchema` declaration contracts, `SqlCompiledSchema`, its canonical serializer, and SQL migration planning.
+The SQL schema package compiles typed declarations into a canonical schema and plans migrations.
 
-> **Status:** Partial.
+> **Status:** Partial. Typed provisioning targets the `dbo` namespace.
 
 ## Reference pages
 
@@ -12,10 +12,9 @@ SQL's thin schema package provides one-step `SqlSchema.Compile`, lower-level `Sq
 - **[Design](design.md)** — Dependency boundaries and implementation decisions.
 - **[Examples](examples/index.md)** — Source-backed usage and expected behavior.
 
-SQL's thin schema package provides one-step `SqlSchema.Compile`, lower-level `SqlSchema.Create` and
-`SqlSchemaCompiler`, the `ISqlSchema*` declaration contracts, `SqlCompiledSchema`, its canonical
-serializer, and SQL migration planning. Both SDK build tooling and the SQL engine consume it without
-moving relational vocabulary into the `Database` area root.
+Use `SqlSchema.Compile` to declare and compile a schema in one call, or retain the declaration
+returned by `SqlSchema.Create` and call its `Compile()` method. Both return a standalone
+`SqlCompiledSchema` with a canonical document and content hash.
 
 Compiled tables, indexes, and constraints are schema-owned. The SQL catalog persists that ownership
 and the engine protects those objects from session DDL.
@@ -72,5 +71,7 @@ upgrade path. Compiled schema format remains version 12.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/SqlSchema.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/SqlCompiledSchema.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/Assimalign.Cohesion.Database.Sql.Schema.csproj`.

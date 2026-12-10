@@ -28,6 +28,10 @@ public static class OqlClauses
     public const string Merge = "MERGE";
     public const string Over = "OVER";
     public const string Window = "WINDOW";
+    public const string WindowRows = "ROWS window frame";
+    public const string WindowRange = "RANGE window frame";
+    public const string WindowNullTreatment = "window NULL treatment";
+    public const string WindowFrom = "window FROM FIRST/LAST";
     // Other query, expression and DDL clause constants are unchanged.
 }
 ```
@@ -55,13 +59,16 @@ They produce OqlJoinExpression bindings; general predicates remain CK00001.
 Union, Intersect and Except are admitted in every query position, including their ALL forms,
 and produce [OqlSetOperationExpression](oql-set-operation-expression.md).
 
-Over and Window are supported for the eight ranking/navigation functions. Merge is a stable
-name but Supports(OqlClauses.Merge) is false: its AST parses, binds and explains, while execution
-refuses CD05022 until MERGE execution is available. See [MERGE](oql-merge-expression.md) and [windows](oql-window-expression.md).
+The profile advertises Merge, Over, Window and the four frame/modifier capabilities above.
+WindowRange covers offset-free RANGE. See [MERGE](oql-merge-expression.md) and [windows](oql-window-expression.md).
 
 ## Example
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 Console.WriteLine(OqlLanguageProfile.Instance.Supports(OqlClauses.Begin)); // True
 Console.WriteLine(OqlLanguageProfile.Instance.Supports(OqlClauses.Rollback)); // True
 ```
@@ -74,3 +81,4 @@ Console.WriteLine(OqlLanguageProfile.Instance.Supports(OqlClauses.Rollback)); //
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlClauses.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlLanguageProfileTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlLanguageProfile.cs`.

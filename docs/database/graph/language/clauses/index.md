@@ -10,7 +10,7 @@ GQL clauses filter matched bindings and project graph bindings or scalar express
 - **[WITH](with.md)** — intermediate projection with scoped aliases and filtering after paging.
 - **[UNION, EXCEPT, INTERSECT and OTHERWISE](union.md)** — combine read-only results with set/multiset rules or lazy fallback.
 - **[NEXT](next.md)** — compose source-ordered segments in one statement.
-- **[Inline CALL](next.md#inline-call-subqueries)** — read-only subqueries per input row, with optional imports and NULL extension.
+- **[Inline CALL](next.md#inline-call-subqueries)** — returning or unit subqueries per input row, including ordered writes.
 
 - **[WHERE](where.md)** — Boolean expressions, arithmetic and exact numeric comparisons.
 - **[RETURN](return.md)** — expressions, aliases, DISTINCT and named-binding star.
@@ -33,6 +33,7 @@ Catalog SHOW statements cannot carry these clauses.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlQueryParserTests.cs`.
 

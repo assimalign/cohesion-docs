@@ -34,25 +34,20 @@ surface. Child roots never reference the root.
 The approved hosting composition (`cohesion/docs/programs/DATABASE_HOSTING_DESIGN.md`) supersedes
 the historical builder/worker descriptions below. `IDatabaseApplicationBuilder` exposes exactly
 borrowed `AddEngine(instance)`, owned
-`AddEngine(Func<IDatabaseApplicationContext, IDatabaseEngine>)`, and one-shot `Build()`. There is
+`AddEngine(string name, Func<IDatabaseApplicationContext, DatabaseEngine> factory)`, and one-shot `Build()`. There is
 no builder engine enumeration, application-level `AddServer`, or `Use` stage. `IDatabaseApplication`
 inherits `IAsyncDisposable`; its context observes every engine, nested servers, and ordinal
-`GetEngine(name)` lookup. All four named engine operations use the existing `DatabaseName` value
-object; its implicit string conversions preserve straightforward callers while implementations use
-the typed contract.
+`GetEngine(name)` lookup. The factory registration and context lookup accept a `string` name. Engine operations
+on a named database use `DatabaseName`, which supports implicit string conversions.
 
-`IDatabaseEngineBuilder` earns a shared seam because `AddWorker` is model-agnostic: the same factory
-can attach a worker to any model. Shared construction/rollback source is owned in this project's
-`shared/` and compiled by each model through `CohesionSharedSource`. Every model-specific interface
-extends the base and carries that model's options. No separate generic application composition
-algorithm consumes arbitrary model options. Strongly typed worker/server factory overloads are
-deliberately omitted: the common engine factory contract already works, and explicit casts for
-SQL/KeyValue servers avoid overload ambiguity and a second factory vocabulary.
+Each engine package exposes a sealed builder with typed `AddWorker` and `AddServer` factories.
+Shared construction and rollback source lives in `shared/Engine/` and is compiled through
+`CohesionSharedSource`. For example, the SQL factories receive a `SqlDatabaseEngine` and return a
+`DatabaseEngineWorker` or `DatabaseServer`.
 
 Workers remain scheduled and quiesced by their engine.
-`IDatabaseEngineWorker.Run(CancellationToken)` exposes the existing executable pump so workers
-returned by the approved deferred factories can run without requiring a particular base
-implementation. `IDatabaseEngine.Servers` enables hosting to discover nested servers. Engines own
+`DatabaseEngineWorker.Run(CancellationToken)` runs the worker pump until cancellation.
+`DatabaseEngine.Servers` enables hosting to discover nested servers. Engines own
 factory-produced workers and servers; hosting snapshots servers for lifecycle only.
 `Application`-created engines are disposed by the application; instance-registered engines remain
 caller-owned.
@@ -61,10 +56,10 @@ caller-owned.
 classDiagram
     IDatabaseApplicationBuilder --> IDatabaseApplication : Build
     IDatabaseApplication --> IDatabaseApplicationContext : Context
-    IDatabaseApplicationContext --> IDatabaseEngine : Engines
-    IDatabaseEngineBuilder --> IDatabaseEngine : Build
-    IDatabaseEngine --> IDatabaseServer : Servers
-    IDatabaseEngine --> IDatabaseEngineWorker : Workers
+    IDatabaseApplicationContext --> DatabaseEngine : Engines
+    SqlDatabaseEngineBuilder --> SqlDatabaseEngine : Build
+    DatabaseEngine --> DatabaseServer : Servers
+    DatabaseEngine --> DatabaseEngineWorker : Workers
 ```
 ## Why-this-not-that decisions
 
@@ -291,7 +286,7 @@ The six shared/model client exceptions derive directly from System.Exception and
 Diagnostics snapshots. Catch the appropriate client exception for remote failures; catching
 DatabaseException no longer handles them. The root
 defines semantic subtypes, each because the distinction is part of a public contract:
-`DatabaseNotFoundException` is the exact absence signal from `IDatabaseEngine.OpenDatabaseAsync` (so
+`DatabaseNotFoundException` is the exact absence signal from `DatabaseEngine.OpenDatabaseAsync` (so
 provisioning and server binding do not confuse an operational failure with a missing database),
 `DatabaseParseException` distinguishes fix-the-text from fix-the-data failures (the wire's
 `ParseFailure`), and the retryable-abort pair `DatabaseTransactionAbortedException` /
@@ -349,12 +344,12 @@ failures retain the code through each model's existing path; damaged data is nev
   its one transition: quiesce workers → durable flush → close every open
   database. Committed work is durable when `DisposeAsync` completes. `State` is
   observational only (`Running`/`Faulted`/`Disposed`).
-- **Servers** — `StartAsync`/`StopAsync` on `IDatabaseServer` — "running" lives on
+- **Servers** — `StartAsync`/`StopAsync` on `DatabaseServer` — "running" lives on
   the per-model server (and the application composing servers), never on the
   engine. Stop drains gracefully within the server's drain budget; disposal
   stops the server.
 - **Sessions** — disposing rolls back any active transaction (documented on the
-  interface; sessions must never commit implicitly on dispose).
+  `DatabaseSession` base class; sessions must never commit implicitly on dispose).
 - **Transactions** — disposing an uncommitted transaction rolls it back.
 
 Explicit commit and rollback observe caller cancellation before claiming the end. Cancellation
@@ -372,9 +367,8 @@ serialization live in `Database.Sql.Schema`.
 
 ## Non-goals
 
-- **No connection/network concepts (that** — is the per-model server machinery in
-  the model packages — `SqlDatabaseServer` in `Database.Sql` — and
-  `Database.Client`).
+- **Wire servers and clients** — the engine packages and `Database.Client` own the wire exchanges.
+  The root uses `Assimalign.Cohesion.Connections` for server listeners.
 - **No DI, configuration, or** — `Assimalign.Cohesion.Hosting*` reference. Background-work
   registration and hosting implementation remain in `Database.Hosting` (O34).
 - **No model-specific request or result types** — models subclass the
@@ -385,6 +379,7 @@ serialization live in `Database.Sql.Schema`.
 | Reference | Kind |
 |---|---|
 | `Assimalign.Cohesion.Core` | `CohesionProjectReference` |
+| `Assimalign.Cohesion.Connections` | `CohesionProjectReference` |
 | `Assimalign.Cohesion.Database.Execution` | `CohesionProjectReference` |
 | `Assimalign.Cohesion.Database.Indexing` | `CohesionProjectReference` |
 | `Assimalign.Cohesion.Database.Language` | `CohesionProjectReference` |
@@ -530,6 +525,8 @@ workers must retain storage ownership while reporting a wait; neither helper can
 The equivalent calls inside a lane-owning derived worker are:
 
 ```csharp
+using System;
+
 // During the pass, after admission was refused:
 ReportLaneDelay("db", "capacity", TimeSpan.Zero);
 // During release, while joining a running operation:

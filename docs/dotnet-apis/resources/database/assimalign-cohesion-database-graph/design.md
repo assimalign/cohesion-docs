@@ -722,7 +722,7 @@ length followed by those bytes. There is no padding.
 | 5 (`Execute`) | Client → server | GQL string; `int32` parameter count; repeated parameter-name string, `int32` encoded-value byte length, value bytes |
 | 6 (`ResultHeader`) | Server → client | `int32` column count; repeated name string and type byte: DatabaseType in bits 0–6, negotiated composite-column flag in bit 7 |
 | 7 (`ResultRow`) | Server → client | One value per column: unmarked scalar component; marked tag 0 plus scalar, or tag 1 plus little-endian Int32 length and GraphValueCodec component |
-| 8 (`ResultComplete`) | Server → client | `int64` affected count; -1 for a result set |
+| 8 (`ResultComplete`) | Server → client | `int64` affected count. Read-only statements report −1. Writes report their mutation count, including when they return rows. |
 | 9 (`Transaction`) | Client → server | Reserved legacy identifier; server rejects it with `ProtocolViolation` |
 | 64 (`ExecutePaths`) | Client → server | The same GQL/parameter payload as byte 5, requesting path-shaped results |
 | 65 (`Path`) | Server → client | Ordered node and relationship sequences in the format below |
@@ -1055,6 +1055,8 @@ missing sidecars without writing replacements; declared databases cannot be drop
 On a fresh in-memory engine:
 
 ```csharp
+using Assimalign.Cohesion.Database.Graph;
+
 await using var engine = GraphDatabaseEngine.Create("sales-engine", new());
 var database = await engine.CreateDatabaseAsync("sales");
 await database.DisposeAsync();
@@ -1274,20 +1276,23 @@ Scalar composite results use graph.composite-values; entity lists remain CG05001
 
 ## Inline CALL subqueries
 
-Read-only inline CALL runs a returning query for each incoming row, including uncorrelated
+Inline CALL runs a returning or unit query for each incoming row, including uncorrelated
 bodies. Explicit scope imports none, named bindings or all bindings; omitted scope imports none
 except for the restricted leading importing WITH translation. Imports retain their kinds and
 remain visible across inner scope boundaries. Returned names join the outer row and cannot shadow
-an outer binding, including imports and RETURN * expansions (CG01024). OPTIONAL CALL emits one
+an outer binding, including imports and RETURN * expansions (CG01024). An optional returning CALL emits one
 NULL-extended row for an empty invocation; empty outer input invokes nothing.
 
 Each invocation shares GraphOperation, snapshot, parameters, clock, cancellation and work/memory
 budgets. Invocation and emitted rows each cost one work unit beyond inner work. Grouping,
 DISTINCT/order/page, composite state and cursors release reservations per invocation or early exit.
-EXPLAIN describes Apply/OptionalApply without execution. A read-only CALL can follow an outer write
-and sees its overlay. Writing/unit bodies remain refused at GraphPlanner.ValidateCallReadOnly;
-FOREACH, named procedures and CALL IN TRANSACTIONS remain CK00001. This adds no format or wire
-change. See [syntax and scope](../../../../database/graph/language/clauses/next.md#inline-call-subqueries)
+Returning bodies join their outputs. A unit body writes and preserves each input once. Before a
+writing CALL, the engine collects its input, then completes each invocation in order against the
+statement’s current graph. Failure rolls back the writes. A terminal unit returns only an affected
+count. EXPLAIN distinguishes Apply, OptionalApply, WriteApply, OptionalWriteApply and UnitApply.
+Composite operands containing writing CALLs fail with CG05033. A read-only CALL can follow an outer
+write and sees its overlay. FOREACH, named procedures and CALL IN TRANSACTIONS remain CK00001.
+This adds no format or wire change. See [syntax and scope](../../../../database/graph/language/clauses/next.md#inline-call-subqueries)
 and [public AST](../assimalign-cohesion-database-graph-language/gql-call-stage.md).
 
 ## GQL composite queries
@@ -1310,7 +1315,8 @@ and frames use CG05032; ordinary operand/output/forwarding frames use CG05020. N
 | CG00016 | Mixed UNION distinct and UNION ALL modes within one tree | — |
 | CG01020 | Operand column names, order or count differ | — |
 | CG02017 | Proven or runtime result shapes are incompatible | — |
-| CG05029 | Modifying operand or stage in a composite pipeline | — |
+| CG05029 | Direct write outside a CALL in a composite pipeline | — |
+| CG05033 | Writing CALL in a composite operand or write combined with a composite inside CALL | — |
 | CG05030 | UNION duplicate-elimination state exceeds the shared memory grant | — |
 | CG05031 | Internal statement lookup unexpectedly lacks its key; original KeyNotFoundException is retained | — |
 | CG05032 | EXCEPT/INTERSECT retained frames, rows or hash state exceed the shared memory grant | — |
@@ -1355,8 +1361,17 @@ Each begun build ends once on publication or failure/cancellation/abandonment. P
 All are Informational; build events use Info opcode without Start/Stop activity semantics.
 No indexed values are emitted. See [shared lifecycle events](../assimalign-cohesion-database-indexing/design.md#build-and-reclamation-events).
 
+## Session execution (#1576, 2026-10-16)
+
+`GraphDatabaseSession` derives from `DatabaseLanguageSession<GraphRequest>` for typed and text
+execution. `GraphRequest` owns its typed `Statement` and optional `Parameters` over
+the memberless `DatabaseRequest` root. Results use the `DatabaseResult` family.
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallDeletedEntityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Describe.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphPlanExecutor.Call.cs`.
 - **Text indexes introduced in v4** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/docs/DESIGN.md`, `src/Storage/GraphStore.TextIndexes.cs`, `tests/GraphTextIndexTests.cs` and each model's `tests/FormatOrderIntegrationTests.cs`.
 
 - **Inline CALL** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallSubqueryTests.cs`, `GqlCallReviewTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.
@@ -1379,9 +1394,3 @@ No indexed values are emitted. See [shared lifecycle events](../assimalign-cohes
 
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Assimalign.Cohesion.Database.Graph.csproj`.
-
-## Session execution (#1576, 2026-10-16)
-
-`GraphDatabaseSession` derives from `DatabaseLanguageSession<GraphRequest>` for typed and text
-execution. `GraphRequest` owns its typed `Statement` and optional `Parameters` over
-the memberless `DatabaseRequest` root. Results use the `DatabaseResult` family.

@@ -27,6 +27,14 @@ Engine queries and client results materialize. The server formatter retains one 
 TCP backpressure bounds queued output, while InMemory output can queue more bytes if its reader
 stops. One value must fit the shared 16 MiB frame limit.
 
+## MERGE and window results
+
+[MERGE](../../../../database/document/language/statements/merge.md) uses the normal Execute exchange. The affected count
+sums selected updates, deletes and inserts. RETURNING yields images in selected source order.
+A repeated matched target raises CD01046 through DocumentClientException. The rental remains
+usable after an automatic statement fails. Framed windows use the same row and column formats
+as other SELECT expressions over InMemory and TCP.
+
 ## Results and MISSING
 
 QueryAsync returns DocumentResultSet. Lone SELECT *, VALUE and RAW set IsDocumentQuery even for empty results and
@@ -91,7 +99,7 @@ Client disposal closes idle sessions and outstanding sessions when they return.
 
 ## RETURNING and client compatibility
 
-QueryAsync accepts INSERT/UPSERT/UPDATE/DELETE [RETURNING](../../../../database/document/language/clauses/returning.md)
+QueryAsync accepts INSERT/UPSERT/UPDATE/DELETE/MERGE [RETURNING](../../../../database/document/language/clauses/returning.md)
 and returns owned rows plus AffectedCount. ExecuteAsync drains the same rows and returns the count.
 Completion accepts affected count -1 for reads or a nonnegative count equal to received rows for
 RETURNING, including two zeros for no matches. Mismatched counts or values below -1 are protocol
@@ -206,3 +214,5 @@ require ROLLBACK and undo earlier work in that transaction. No API or protocol v
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/docs/DESIGN.md`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentClientWireTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentClientDiagnosticTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentMergeWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentWindowWireTests.cs`.

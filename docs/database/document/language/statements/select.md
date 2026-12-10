@@ -33,7 +33,7 @@ FROM { collection_name [ [ AS ] iteration_variable ]
 | `GROUP BY` | Supported | Optional grouping expressions |
 | [GROUP AS and group-term aliases](../clauses/group-by.md#group-as-and-aliases) | Supported | Named keys and post-group arrays of input binding wrappers |
 | `HAVING` | Supported | Optional group predicate |
-| [OVER and WINDOW](#windows) | Supported subset | Eight ranking/navigation functions; complete partitions before projection |
+| [OVER and WINDOW](#windows) | Supported subset | Ranking, navigation, frame value functions and aggregate windows over complete partitions |
 | `ORDER BY` | Supported | Optional ordering expressions |
 | [LIMIT/OFFSET](../clauses/limit-offset.md) | Supported | Nonnegative Int64 integer literals or parameters; either clause order |
 | `ALL` / `DISTINCT` | Supported | ALL is the default; DISTINCT removes duplicate projected values |
@@ -111,15 +111,15 @@ MISSING values, NEST arrays, paging and the bounded lookup cache.
 
 ## Windows
 
-OQL implements ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG
-and LEAD with OVER. Use OVER (PARTITION BY ... ORDER BY ...), OVER name or a parenthesized
-copy OVER (name ...). WINDOW declarations follow GROUP BY/GROUP AS/HAVING and precede final
+OQL supports twelve window-only functions and aggregate calls with OVER. Use OVER
+(PARTITION BY ... ORDER BY ...), OVER name or a parenthesized copy OVER (name ...). WINDOW declarations follow GROUP BY/GROUP AS/HAVING and precede final
 ORDER BY/LIMIT/OFFSET. LETTING remains CK00001.
 
 Names are ordinal and case-sensitive. Definitions can copy only earlier definitions; unknown,
 self/forward references use CD01042. Empty/duplicate names use CD01041. A copy cannot supply
 PARTITION BY, even when the base has none, or replace an existing ORDER BY (CD01043).
-Window keys/arguments do not see projection aliases, even in final ORDER BY. Independent
+A framed name is valid in OVER name. Copying it in parentheses or in a later WINDOW
+declaration fails with CD01053. Window keys/arguments do not see projection aliases, even in final ORDER BY. Independent
 subqueries, including a MERGE source, own their own window scope.
 
 Only SELECT projections and SELECT ORDER BY admit windows at their query level. WHERE, GROUP
@@ -141,17 +141,17 @@ execution uses stable stage-input order. Final ORDER BY controls result order in
 | PERCENT_RANK() | Decimal (rank−1)/(partition rows−1), zero for a singleton |
 | CUME_DIST() | Decimal last-peer position / partition rows |
 | NTILE(buckets) | Int64 bucket; larger buckets first, trailing buckets empty when buckets exceed rows |
-| LAG(value [, offset [, default]]), LEAD(...) | Offset 1, fallback NULL; respect both NULL and MISSING; no SQL common-type coercion over JSON values |
+| LAG(value [, offset [, default]]), LEAD(...) | Offset 1, fallback NULL. Optional IGNORE NULLS skips NULL and MISSING while counting. |
 
 NTILE accepts a positive Int64 integer literal; navigation offsets are nonnegative Int64 integer
 literals, optionally unary plus. Zero reads the current row. Parameters, noninteger, NULL/MISSING,
-negative and row-dependent counts/offsets retain CK00001, even on empty input. LAG/LEAD evaluate
-value only at selected target rows; out-of-partition targets never evaluate value and use the
-current row's explicit default. Constant offsets visit each target at most once per call.
-An unaliased window projection uses the lowercase function name.
+negative and row-dependent counts/offsets retain CK00001, even on empty input. With RESPECT NULLS,
+LAG and LEAD evaluate the value at the selected target. They preserve MISSING at that target.
+An absent target uses the current row's explicit default. An unaliased window projection uses
+the lowercase function name.
 
 Every partition sees complete input; paging/index-order shortcuts cannot truncate it. LIMIT 0
-still validates eagerly and skips execution. Equal specifications share sort/key evaluation;
+still validates eagerly and skips execution. Equal partition and order keys share sort/key evaluation even with different frames;
 independent specifications evaluate independently. Rows, results, indexes, keys and navigation
 values charge StatementMemoryBudget (CD05018), with no spill. Work, including comparisons,
 shares StatementWorkBudget (CD05020). Adding OVER selects nested execution for the entire
@@ -162,7 +162,7 @@ EXPLAIN includes WindowAggregate, partition/order keys and sort-sharing groups w
 
 After an ordinary call's closing parenthesis, OVER starts a window before `(` or a name token
 that cannot start a clause after an implicit alias; otherwise base implicit-alias rules apply.
-After any of the twelve window-only function names below, OVER is always the keyword. Invalid
+After any of the twelve window-only function names, OVER is always the keyword. Invalid
 or missing targets use CD00002, asking for a name/specification and quoted clause-word names.
 After OVER, UNNEST, NEST, JOIN, LEFT, INNER, UNION, INTERSECT, EXCEPT, RETURNING, LETTING and
 WINDOW must be quoted, as must reserved clause words such as ORDER. In a parenthesized copy,
@@ -174,9 +174,59 @@ DocumentFunctionCollection.Add now refuses all twelve names with ArgumentExcepti
 before engine build: ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD,
 FIRST_VALUE, LAST_VALUE, NTH_VALUE and RATIO_TO_REPORT. Earlier releases accepted these registrations.
 
-Frames (ROWS/RANGE/GROUPS/EXCLUDE), aggregate OVER, FIRST_VALUE/LAST_VALUE/NTH_VALUE,
-RATIO_TO_REPORT and RESPECT/IGNORE NULLS are not implemented yet and refuse CK00001.
-No implicit frame is evaluated. A scalar such as LOWER(x) OVER () also retains CK00001.
+### Frames and value functions
+
+```syntaxsql
+[ FROM { FIRST | LAST } ] [ { RESPECT | IGNORE } NULLS ] OVER window_target
+{ ROWS | RANGE } { bound | BETWEEN bound AND bound }
+bound ::= UNBOUNDED PRECEDING | offset PRECEDING | CURRENT ROW
+        | offset FOLLOWING | UNBOUNDED FOLLOWING
+```
+
+Place a frame at the end of an ordered window specification. An inherited ORDER BY qualifies.
+ROWS counts physical positions in window order. Its offset is a nonnegative Int64 literal,
+optionally prefixed with plus. Zero denotes the current row and bounds stop at the partition
+edges. RANGE CURRENT ROW includes all ordering peers. The short form ends at CURRENT ROW.
+
+A frame cannot start with UNBOUNDED FOLLOWING or end with UNBOUNDED PRECEDING. The start
+category must be at or before the end category in the grammar order above (CD01047).
+Two offsets in the same direction can produce an empty frame. An explicit frame requires
+ORDER BY (CD01048). The six ranking/distribution functions and LAG/LEAD reject explicit frames
+(CD01049). Offset RANGE, GROUPS, EXCLUDE and nonliteral ROWS offsets report CK00001.
+
+| Call | Frame result |
+| --- | --- |
+| FIRST_VALUE(value), LAST_VALUE(value) | First or last eligible value. |
+| NTH_VALUE(value, n) | The nth eligible value, counted from the first by default. FROM LAST counts backward. The index must be a positive Int64 literal (CK00001). |
+| RATIO_TO_REPORT(value) | Current numeric value divided by the sum of numeric frame members. A nonnumeric numerator or absent or zero sum yields NULL. |
+| Aggregate with OVER | Built-in or registered aggregate over frame members in window order. Single-argument aggregates accept ALL or DISTINCT under the ordinary aggregate rules. |
+
+With no explicit frame, aggregates and frame value functions see the whole unordered partition.
+With ORDER BY their default is RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, through the last
+peer. RATIO_TO_REPORT uses the entire partition by default even with ORDER BY. An empty aggregate
+frame returns zero for COUNT and NULL otherwise. ARRAY_AGG skips MISSING, keeps NULL and preserves
+window order. An empty or all-MISSING frame gives NULL.
+
+FIRST_VALUE, LAST_VALUE and NTH_VALUE return NULL for an absent index, an empty frame or a
+selected MISSING member. These three functions and LAG/LEAD admit RESPECT NULLS (default) and
+IGNORE NULLS. IGNORE skips both NULL and MISSING, evaluating the argument once per partition
+row, including volatile arguments. A zero navigation offset always reads the current row.
+FROM FIRST/LAST applies only to NTH_VALUE (CD01050). Other window functions reject null
+treatment (CD01051). A known scalar used with plain OVER reports CD01052. An unknown name with a complete OVER target
+reports CD00008 at the name before modifier validation. When there is no OVER target, the
+engine parser can report a misplaced FROM or null-treatment modifier first.
+
+Each frame visit charges statement work (CD05020). A changing frame that replays a registered
+aggregate or volatile aggregate argument also shares a cap of 1,000,000 replayed member visits
+across the statement (CD05024). EXPLAIN reports the written or effective default frame.
+
+```sql
+SELECT SUM(x) OVER (ORDER BY x ROWS CURRENT ROW) AS a,
+       SUM(x) OVER (ORDER BY x ROWS UNBOUNDED PRECEDING) AS b
+FROM [3,1,2] AS x ORDER BY b DESC;
+```
+
+The rows are (3, 6), (2, 3) and (1, 1).
 
 ```sql
 SELECT x.n, ROW_NUMBER() OVER w AS rn, LAG(x.n) OVER w AS previous
@@ -345,7 +395,6 @@ EXPLAIN can read index metadata for costing but executes no document statement. 
 
 ## Sources
 
-- **Ranking/navigation windows** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/docs/DIALECT.md`, `tests/OqlWindowParserTests.cs` in that project, and `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentWindowTests.cs` at `2dd935103`.
 - **Compound multiset/query positions** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentSetOperationTests.cs`, `DocumentCompoundRegressionTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/docs/DIALECT.md`.
 - **Compounds, headers and limits** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentSetOperationTests.cs` and `DocumentCompoundIntegrationTests.cs` in the same directory.
 - **Compound grammar and IN wrappers** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlSetOperationParserTests.cs`.
@@ -354,3 +403,12 @@ EXPLAIN can read index metadata for costing but executes no document statement. 
 - **Grammar** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Select.cs`.
 - **Execution semantics** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/docs/DESIGN.md`.
 - **Examples** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlQueryParserTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlWindowParserTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Evaluation/DocumentExpressionEvaluator.WindowFold.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameStageTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameWorkTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentIgnoreNullsTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Expressions.cs`.

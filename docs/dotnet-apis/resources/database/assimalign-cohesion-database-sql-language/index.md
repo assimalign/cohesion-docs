@@ -1,5 +1,11 @@
 # Assimalign.Cohesion.Database.Sql.Language
 
+The SQL language package parses query text, declares dialect capabilities, and resolves SQL type names.
+
+> **Status:** Partial. Recursive CTEs support single-definition fixpoints and exclude mutual recursion.
+
+## Reference pages
+
 - **[SqlCreateSequenceExpression](sql-create-sequence-expression.md)** — Sequence name, guard and options.
 - **[SqlAlterSequenceExpression](sql-alter-sequence-expression.md)** — Option changes and restart.
 - **[SqlDropSequenceExpression](sql-drop-sequence-expression.md)** — Atomic name list and policy.
@@ -7,12 +13,6 @@
 - **[SqlSequenceOption](sql-sequence-option.md)** — Written option name, integer and type spelling.
 - **[SqlGroupingSetExpression](sql-grouping-set-expression.md)** — Empty/composite sets, GROUPING SETS, ROLLUP and CUBE.
 - **[SqlGroupingSetKind](sql-grouping-set-kind.md)** — Grouping expansion operation.
-
-The SQL language package parses query text, declares dialect capabilities, and resolves SQL type names.
-
-> **Status:** Partial.
-
-## Reference pages
 
 - **[SqlQualifiedStarExpression](sql-qualified-star-expression.md)** — Local relation wildcard and optional schema.
 
@@ -117,6 +117,9 @@ type-name translation table (`SqlTypeNames`) binding SQL DDL/CAST type names to 
 system (`Database.Types`).
 
 The [paging syntax kind](sql-limit-syntax-kind.md) preserves LIMIT/FETCH/TOP spelling.
+A blocking query over a recursive CTE evaluates its own [pagination expressions](../../../../database/sql/language/clauses/limit-offset.md).
+The execution limits for [windows](../../../../database/sql/language/clauses/window.md) and
+[membership subqueries](../../../../database/sql/language/expressions/subqueries.md) include temporary storage.
 [SqlConstraintDefinition](sql-constraint-definition.md) retains NO ACTION, SET NULL and SET DEFAULT
 alongside CASCADE/RESTRICT; omitted SQL actions are NO ACTION.
 
@@ -160,5 +163,7 @@ See [DESIGN.md](design.md) for the parser's shape and the decisions behind it.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/DIALECT.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlRecursiveBlockingLimitTests.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/src/Assimalign.Cohesion.Database.Sql.Language.csproj`.

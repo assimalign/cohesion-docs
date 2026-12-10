@@ -2,13 +2,15 @@
 
 This package parses the Documents engine's executable OQL surface into typed statement and expression trees.
 
-> **Status:** Partial.
+> **Status:** Partial. MERGE and framed windows execute. Offset RANGE, GROUPS and EXCLUDE are unsupported.
 
 ## Reference pages
 
 - **[OqlSourceBindingExpression](oql-source-binding-expression.md)** — Closed ordered source-binding family.
 - **[OqlJoinExpression](oql-join-expression.md)** — Scalar key JOIN/NEST and preservation flags.
 
+- **[OqlQueryParser](oql-query-parser.md)** — Parser options, statement trees and diagnostics.
+- **[OqlLanguageProfile](oql-language-profile.md)** — Executable clauses and functions.
 - **[OqlClauses](oql-clauses.md)** — Transaction grammar and session-control metadata.
 - **[OqlTransactionIsolation](oql-transaction-isolation.md)** — Transaction grammar and session-control metadata.
 
@@ -29,7 +31,7 @@ This package parses the Documents engine's executable OQL surface into typed sta
 - **[OqlUpdateExpression](oql-update-expression.md)** — Partial updates, removals and filtering.
 - **[OqlUpdateAssignment](oql-update-assignment.md)** — SET path and pre-update value.
 - **[OqlDeleteExpression](oql-delete-expression.md)** — Target, alias and optional predicate.
-- **[OqlMergeExpression](oql-merge-expression.md)** — MERGE parsing, canonical rendering and planning boundary.
+- **[OqlMergeExpression](oql-merge-expression.md)** — Snapshot-based key lookup and conditional mutations.
 - **[OqlMergeSource](oql-merge-source.md)** — Collection, query or expression source.
 - **[OqlMergeUpdateAction](oql-merge-update-action.md)** — SET/UNSET snapshots and optional filter.
 - **[OqlMergeDeleteAction](oql-merge-delete-action.md)** — Optional matched DELETE predicate.
@@ -37,7 +39,13 @@ This package parses the Documents engine's executable OQL surface into typed sta
 - **[OqlWindowExpression](oql-window-expression.md)** — OVER call and name/specification.
 - **[OqlWindowSpecification](oql-window-specification.md)** — Partition/order keys and copied reference.
 - **[OqlWindowDefinition](oql-window-definition.md)** — Query-local declaration.
-- **[OqlWindowFunctionKind](oql-window-function-kind.md)** — Eight ranking/navigation identities.
+- **[OqlWindowFunctionKind](oql-window-function-kind.md)** — Ranking, navigation, frame value and ratio functions.
+- **[OqlWindowFrame](oql-window-frame.md)** — Inclusive bounds and short or BETWEEN form.
+- **[OqlWindowFrameUnit](oql-window-frame-unit.md)** — ROWS or RANGE.
+- **[OqlWindowBound](oql-window-bound.md)** — One inclusive bound and optional offset.
+- **[OqlWindowBoundKind](oql-window-bound-kind.md)** — Ordered boundary categories.
+- **[OqlWindowFrom](oql-window-from.md)** — NTH_VALUE direction.
+- **[OqlWindowNulls](oql-window-nulls.md)** — Explicit null treatment.
 - **[OqlMetaExpression](oql-meta-expression.md)** — AST members and execution contract.
 - **[OqlObjectExpression](oql-object-expression.md)** — AST members and execution contract.
 - **[OqlArrayExpression](oql-array-expression.md)** — Ordered constructor and MISSING elements.
@@ -70,7 +78,7 @@ See the [source-backed usage examples](examples/index.md).
 The package references only the shared `Assimalign.Cohesion.Database.Language` package. The
 Documents engine supplies catalog binding, planning, and execution. Queries and index DDL address
 one collection in the session's database. `CREATE INDEX` and `DROP INDEX` use the same
-parse-plan-execute path as `SELECT`; INSERT, UPSERT, UPDATE, DELETE, collection DDL and EXPLAIN also execute. UPSERT replaces whole documents.
+parse-plan-execute path as `SELECT`; INSERT, UPSERT, UPDATE, DELETE, MERGE, collection DDL and EXPLAIN also execute. UPSERT replaces whole documents.
 OQL follows the SQL++ MISSING contract. DEFINE/ELEMENT/FLATTEN are ordinary field names;
 their old statement/call positions report CK00001. Expression subqueries and EXISTS
 execute. [Derived and expression sources](../../../../database/document/language/clauses/from.md)
@@ -92,3 +100,6 @@ and lexer conformance corpora.
 
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/Assimalign.Cohesion.Database.Documents.Language.csproj`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlLanguageProfile.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlWindowParserTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentMergeExecutionTests.cs`.

@@ -598,6 +598,8 @@ missing sidecars without writing replacements; declared databases cannot be drop
 On a fresh in-memory engine:
 
 ```csharp
+using Assimalign.Cohesion.Database.Documents;
+
 await using var engine = DocumentDatabaseEngine.Create("sales-engine", new());
 var database = await engine.CreateDatabaseAsync("sales");
 await database.DisposeAsync();
@@ -904,23 +906,24 @@ preflight before recovery or any other write. Clean and crashed file sets remain
 When both model metadata and B-tree stamps are old, catalog kind/version headers precede B-tree roots, so the
 single refusal is CD06105. See [combined refusal order](../../../../database/error-codes.md#combined-format-refusals).
 
-## MERGE planning and ranking windows
+## MERGE and window execution
 
-MERGE binds its lookup and key-equality ANSI forms against snapshot-visible catalog metadata.
-EXPLAIN describes source, KeyLookup/KeyJoin, ordered actions/filters and RETURNING without
-callbacks, probes or document reads. Execution refuses one located CD05022 before creating
-its nested context. Writes, counts, duplicate-write rules and RETURNING images arrive with MERGE execution.
-Supports("MERGE") remains false. CD01039/CD01040 cover invalid direct shapes and binding scope.
-See [conservative grammar/scopes](../../../../database/document/language/statements/index.md#merge-planning).
+[MERGE](../../../../database/document/language/statements/merge.md) reads each source row and looks up its key in the
+statement snapshot. It stages at most one action per destination and preflights RETURNING in
+source order. A selected update or insert returns its post-image and new version. A selected
+delete returns its pre-image and original version. Conflict, cancellation or a projection
+failure rolls back the statement and its index updates. A failed statement aborts the whole explicit
+transaction. Later ordinary statements and BEGIN fail with CD04101. ROLLBACK ends the transaction.
+COMMIT also ends it, raises CD04101 and commits nothing.
 
-Window evaluation executes eight ranking/navigation functions over complete partitions after grouping/HAVING,
-before projection, DISTINCT, final ordering and paging. Equal specifications share sort/key work.
-Window rows, bindings, sort indexes, payloads, navigation and output charge StatementMemoryBudget
-(CD05018, no spill); expression/partition/peer/sort work shares StatementWorkBudget (CD05020).
-Adding OVER selects nested execution for the whole statement, including scan/projection work.
-Reservations release on success/error/cancellation. EXPLAIN adds WindowAggregate with keys and
-sort-sharing groups. Frames, aggregate OVER and value functions are deferred. See
-[window defaults, scope and reserved names](../../../../database/document/language/statements/select.md#windows).
+Window evaluation follows grouping and HAVING, before projection, DISTINCT, final ordering and
+paging. Calls sharing partition and order keys share a sort and may use different frames.
+Whole-partition aggregates fold once. For a changing frame starting at UNBOUNDED PRECEDING,
+deterministic built-ins can advance incrementally. A moving start replays frame members.
+Registered aggregates and volatile arguments replay on changing frames and share a limit of
+1,000,000 replayed members per statement (CD05024). Each frame visit also charges the statement
+work budget (CD05020). Window state, cached inputs for IGNORE NULLS and results use the memory
+budget (CD05018) without spilling. See [frame defaults and limits](../../../../database/document/language/statements/select.md#windows).
 
 ## Index builds and reclamation
 
@@ -941,6 +944,12 @@ Every begun build ends once on publication, failure, cancellation or abandonment
 (17) reports only nonempty committed batches, with database, objectId and pages (at most 64).
 These Informational build events use Info opcode; payloads contain no indexed values. See
 [shared lifecycle events](../assimalign-cohesion-database-indexing/design.md#build-and-reclamation-events).
+
+## Session execution (#1576, 2026-10-16)
+
+`DocumentDatabaseSession` derives from `DatabaseLanguageSession<DocumentQueryRequest>` for typed and text
+execution. `DocumentQueryRequest` owns its typed `Statement` and optional `Parameters` over
+the memberless `DatabaseRequest` root. Results use the `DatabaseResult` family.
 
 ## Sources
 
@@ -963,9 +972,9 @@ These Informational build events use Info opcode; payloads contain no indexed va
 - **File-set and recovery cases** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentDatabaseNameTests.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Assimalign.Cohesion.Database.Documents.csproj`.
-
-## Session execution (#1576, 2026-10-16)
-
-`DocumentDatabaseSession` derives from `DatabaseLanguageSession<DocumentQueryRequest>` for typed and text
-execution. `DocumentQueryRequest` owns its typed `Statement` and optional `Parameters` over
-the memberless `DatabaseRequest` root. Results use the `DatabaseResult` family.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Evaluation/DocumentExpressionEvaluator.WindowFold.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameWorkTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentMergeAtomicityTests.cs`.

@@ -27,7 +27,7 @@ binds commits to the write-ahead log.
 - **`TransactionManager`** — begin/commit/rollback lifecycle, sequence assignment, snapshot capture
 - **`TransactionContext`** — the transaction handle; [Current](transaction-coordinator.md#current-lifecycle-handle)
   resolves the exact latest lifecycle handle, or null for a snapshot pin
-- **`TransactionId` / `TransactionState`** — the transaction vocabulary the area root's `IDatabaseTransaction` contract consumes
+- **`TransactionId` / `TransactionState`** — the transaction vocabulary the area root's `DatabaseTransaction` base consumes
 - **`TransactionSnapshot` / `TransactionSequence`** — MVCC visibility (implemented, tested)
 - **`LockManager` / `LockMode` / `LockResource`** — hierarchical write locking with deadlock resolution;
   statement marks preserve earlier grants while an unwritten statement releases new resources

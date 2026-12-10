@@ -23,8 +23,10 @@ explicit grouping, preserving the operator tree and NEXT precedence; UNION DISTI
 to UNION; EXCEPT/INTERSECT DISTINCT normalize to their bare operator. All four operators have
 equal precedence and associate left, while parentheses retain explicit grouping.
 
-Planning rejects modifying operands (CG05029), mismatched column names/order/count (CG01020),
-incompatible shapes (CG02017), and mixed UNION/UNION ALL modes (CG00016). Execution also checks
+A writing CALL in a composite operand, or a composite with a write inside CALL, raises
+`CG05033` during planning. Other modifying operands raise `CG05029`. Planning also rejects
+mismatched column names, order or count (`CG01020`), incompatible shapes (`CG02017`) and mixed
+UNION/UNION ALL modes (`CG00016`). Execution also checks
 unknown runtime shapes before publishing results. UNION distinct-state exhaustion is CG05030;
 EXCEPT/INTERSECT retained-state exhaustion is CG05032. OTHERWISE skips right execution when
 the entire left result is nonempty, but still validates both branches statically.
@@ -36,6 +38,9 @@ These engine failures carry DatabaseException.Diagnostics and no assigned SQLSTA
 Adapted from GqlCompositeQueryParserTests:
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var statement = (GqlQueryStatement)new GqlQueryParser().Parse(
     "RETURN 1 AS x UNION RETURN 2 AS x UNION RETURN 3 AS x");
 var root = statement.GqlExpression.Composite!;
@@ -54,3 +59,5 @@ Inspect statement.Diagnostics before execution. This query returns rows 1, 2 and
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlCompositeQuery.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlCompositeQueryParserTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Composite.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.

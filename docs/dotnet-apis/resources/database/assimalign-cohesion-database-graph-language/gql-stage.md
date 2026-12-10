@@ -10,6 +10,7 @@ Namespace: `Assimalign.Cohesion.Database.Graph.Language`.
 public abstract record GqlStage
 {
     public Location? Location { get; init; }
+    public bool ContainsWrites(bool onlyInsideCalls = false, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -19,13 +20,17 @@ The private protected constructor limits variants to the assembly. Each sealed l
 operands; the planner validates shapes and scopes before executing any stage. Null/missing mandatory
 operands use CG05001. Read stages stream in source order; mutation targets materialize within one transaction.
 
+`ContainsWrites` checks INSERT (including CREATE), MERGE, SET, REMOVE and DELETE. It walks nested
+CALL bodies and both composite operands. Set `onlyInsideCalls` to count only writes inside CALL
+bodies. Cancellation during nested inspection throws `OperationCanceledException`.
+
 | Stage | Operation |
 | --- | --- |
 | [GqlMatchStage](gql-match-stage.md) | MATCH/OPTIONAL MATCH over incoming bindings |
 | [GqlLetStage](gql-let-stage.md) | Sequential value assignments |
 | [GqlFilterStage](gql-filter-stage.md) | Retain only TRUE predicates |
 | [GqlForStage](gql-for-stage.md) | FOR/UNWIND list expansion |
-| [GqlCallStage](gql-call-stage.md) | Read-only inline CALL/OPTIONAL CALL per input row |
+| [GqlCallStage](gql-call-stage.md) | Returning or unit CALL per input row |
 | [GqlInsertStage](gql-insert-stage.md) | INSERT/CREATE per input row |
 | [GqlMergeStage](gql-merge-stage.md) | Whole-pattern MERGE with ON CREATE/ON MATCH SET |
 | [GqlSetStage](gql-set-stage.md) | Property/map/label assignments |
@@ -38,6 +43,9 @@ operands use CG05001. Read stages stream in source order; mutation targets mater
 ## Example
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var query = ((GqlQueryStatement)new GqlQueryParser().Parse(
     "LET x = 1 FILTER x > 0 RETURN x")).GqlExpression;
 foreach (GqlStage stage in query.Stages) Console.WriteLine(stage.GetType().Name);
@@ -45,6 +53,15 @@ foreach (GqlStage stage in query.Stages) Console.WriteLine(stage.GetType().Name)
 ```
 
 Execution returns one row containing 1.
+
+```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
+var statement = (GqlQueryStatement)new GqlQueryParser().Parse("CALL () { INSERT (:Item) }");
+GqlStage stage = statement.GqlExpression.Stages[0];
+Console.WriteLine(stage.ContainsWrites(onlyInsideCalls: true)); // True
+```
 
 SET/REMOVE are [GqlSetStage](gql-set-stage.md) and [GqlRemoveStage](gql-remove-stage.md), with
 ordered [GqlSetItem](gql-set-item.md)/[GqlRemoveItem](gql-remove-item.md) variants.
@@ -55,5 +72,6 @@ ordered [GqlSetItem](gql-set-item.md)/[GqlRemoveItem](gql-remove-item.md) varian
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlCallParserTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlStage.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlLinearCompositionParserTests.cs`.

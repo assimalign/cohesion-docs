@@ -9,7 +9,7 @@ This page describes the boundaries and implementation shape of `Assimalign.Cohes
 One transaction substrate for five engines. ACID is the platform's defining requirement (area
 `DESIGN.md` R1), so the machinery that provides it — MVCC snapshots, commit ordering, locking, WAL
 binding — lives in a kernel project no model owns. Engines *use* the manager; sessions *expose* the
-resulting `IDatabaseTransaction` from the contract root.
+resulting `DatabaseTransaction` from the contract root.
 
 ## Why MVCC (and not lock-based isolation)
 
@@ -23,13 +23,11 @@ entry-level writes.
 This package is a child root the area root aggregates (root → Transactions, never the reverse — the
 2026-07-13 inversion; see the area DESIGN.md decision log). The transaction vocabulary lives here —
 `TransactionId`, `TransactionState`, `TransactionSequence`, `IsolationLevel` — and the root's
-`IDatabaseTransaction` contract consumes it through the root's child-root reference. The contracts
+`DatabaseTransaction` base consumes it through the root's child-root reference. The contracts
 in this package speak only Transactions-owned types: the earlier doc-level nods to the root's
-`IDatabaseTransaction` are *named* (`<c>`), not referenced (`<see cref>`), and the adaptation
-between `ITransactionContext` and the public `IDatabaseTransaction` surface belongs to whoever owns
-both vocabularies — the model engines' session/transaction implementations above the root (the same
-place `IQueryTransactionScope` in `Execution` puts its engine adaptation, the area's standing
-cycle-avoidance shape). `Storage` is the one reference (child-to-child): the journal/page substrate
+`DatabaseTransaction` are *named* (`<c>`), not referenced (`<see cref>`), and the adaptation
+between `TransactionContext` and the public `DatabaseTransaction` surface belongs to whoever owns
+both vocabularies — the model engines' session/transaction implementations above the root. `Storage` is the one reference (child-to-child): the journal/page substrate
 the implementations bind to. The per-database composition below adds no project or package
 dependency, including no dependency on Indexing.
 
@@ -54,7 +52,7 @@ The public session surface remains free of MVCC mechanics.
 Note the deliberate simplification: a version whose writer *aborted* below `minimum` must never be
 consulted, so the version store — not the snapshot — is responsible for unlinking aborted versions
 during rollback/recovery. That keeps the snapshot a pure value object with no commit-log lookup.
-This duty is a contract member: `IVersionStore.PurgeWriterAsync(writer)`, called by the manager on
+This duty is a contract member: `VersionStore.PurgeWriterAsync(writer)`, called by the manager on
 rollback/abort and by recovery for every sequence the journal cannot prove committed.
 
 `ReadCommitted` refreshes the snapshot per statement; `Snapshot` (the default) and `Serializable`
@@ -79,7 +77,7 @@ different manager instance (identity check, not just type check).
 
 **The sequence allocator (why an external hook and not a seed).** An engine that pairs manager
 transactions with storage brackets passes the storage's own allocator
-(`IStorage.ReserveTransactionSequence`) so both layers share **one sequence namespace**. The
+(`Storage.ReserveTransactionSequence`) so both layers share **one sequence namespace**. The
 per-database composition uses separately sequenced physical statement brackets; only the logical
 transaction's own commit proves its writer stamp committed. Internally sequenced storage brackets
 can never collide with manager assignments. The alternative — seeding the manager once at open and
@@ -185,8 +183,8 @@ The area's recorded *isolation split-brain* — a complete MVCC manager no engin
 the SQL engine's session binding (area DESIGN.md §3.8; work items under #862). The integration kept
 this package exactly as shaped:
 
-- **The **model engine session**** — binds the root's `IDatabaseTransaction` to an
-  `ITransactionContext` from a per-database `ITransactionManager` — the binding
+- **The **model engine session**** — binds the root's `DatabaseTransaction` to a
+  `TransactionContext` from a per-database `TransactionManager` — the binding
   lives above both vocabularies (the SQL and KeyValuePair session/transaction adapters),
   per this document's "child root" section; nothing here learned about the area
   contracts. Kernel aborts cross the model boundary wrapped in the root's
@@ -200,14 +198,14 @@ this package exactly as shaped:
   sequence allocator (above) unifies the sequence namespace, and per-statement
   storage brackets are the physical WAL brackets beneath the manager (their
   commit records ride the same journal; the manager's commit record owns
-  durability through journal ordering). `IStorageTransactionSource` (in
+  durability through journal ordering). `BTreeIndexManagerOptions.TransactionSource` (in
   `Database.Indexing`) is the pairing seam the engine adapts from the shared coordinator —
   resolving a context's current statement bracket. Recovery drives the
   version store's aborted-writer purge from `TransactionRecovery.Analyze` at
   every database open — and `Analyze` reads the active-sequence list out of
   checkpoint records, so classification survives journal truncation beneath
   in-flight transactions.
-- **The shared `RecordSpaceVersionStore` implements** — `IVersionStore` over the engine's
+- **The shared `RecordSpaceVersionStore`** derives from `VersionStore` and uses the engine's
   record access adapter (the in-memory store remains for tests and
   embedded working state): row versions live in data pages as stamped records,
   and the store is the *ledger* of each writer's effects, which is what makes
@@ -233,14 +231,14 @@ engine-specific copy of its ledger, recovery, prune-bound, or journal-gate mecha
 
 The seam follows the executable differences between the original implementations:
 
-- **`ITransactionRecordSpace`** — supplies read/update/delete and physical location
+- **`TransactionRecordSpace`** — supplies read/update/delete and physical location
   packing/unpacking. The storage's existing unit iterator scans the stamped
   records. SQL retains its object-id/column tuple and row APIs; KeyValuePair
   retains its key/value tuple and entry APIs. Their current location encoding is
   `(pageId << 16) | (ushort)slotIndex`, but the ledger treats it as an opaque identity.
-- **`IRecordVersionIndex`** — supplies stamp-checked erase and clear-deleter operations
-  over encoded key bytes. Indexing's `RecordVersionIndex` adapts `IIndex` to this
-  new contract. Indexing already references Transactions; the reverse reference
+- **`RecordVersionIndex`** — supplies stamp-checked erase and clear-deleter operations
+  over encoded key bytes. Indexing's `BTreeRecordVersionIndex` adapts `BTreeIndex` to this
+  base. Indexing already references Transactions; the reverse reference
   would form a cycle. The ledger copies keys at registration, keeps index undo
   in the same physical bracket as record undo, and retries the same entries on
   failure. No member was added to any existing interface.

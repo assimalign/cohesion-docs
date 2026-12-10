@@ -2,7 +2,7 @@
 
 The physical storage kernel of the Cohesion Data Platform: fixed-size pages, a buffer pool with pin-counted caching, slotted-page record layout, a free-space map, and the journal (write-ahead log) that provides durability.
 
-> **Status:** Partial.
+> **Status:** Partial. Ordinal seeks require equal-width records.
 
 ## Reference pages
 
@@ -12,8 +12,8 @@ The physical storage kernel of the Cohesion Data Platform: fixed-size pages, a b
 - **[StorageTransactionErrorCode](storage-transaction-error-code.md)** — Unspecified and ForeignStorage reasons.
 - **[StorageTempSpace](storage-temp-space.md)** — Dedicated temporary directory and engine quota.
 - **[StorageTempStatement](storage-temp-statement.md)** — Statement quota and run lifetime.
-- **[StorageTempRun](storage-temp-run.md)** — Append-only checked record files.
-- **[StorageTempRunReader](storage-temp-run-reader.md)** — Caller-owned record destinations.
+- **[StorageTempRun](storage-temp-run.md)** — Append records and open sealed or prefix readers.
+- **[StorageTempRunReader](storage-temp-run-reader.md)** — Read into caller memory or seek by boundary or fixed-width ordinal.
 - **[StorageTempSorter](storage-temp-sorter.md)** — Stable sorting over encoded keys.
 - **[StorageTempSortReader](storage-temp-sort-reader.md)** — Streaming final merge and borrowed values.
 - **[StorageTempPartitions](storage-temp-partitions.md)** — Bounded hash partition files.
@@ -108,5 +108,7 @@ for constant-time, I/O-free maintenance due checks. They are advisory and add no
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/StorageTempRun.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/StorageTempRunReader.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/Assimalign.Cohesion.Database.Storage.csproj`.

@@ -2,7 +2,7 @@
 
 The SQL engine manages databases and executes SQL over shared storage, catalog, and transaction kernels.
 
-> **Status:** Partial.
+> **Status:** Partial. Spill eligibility depends on the operator, catalog and available temporary space.
 
 Assembly: `Assimalign.Cohesion.Database.Sql.dll`. NuGet package: `Assimalign.Cohesion.Database.Sql`.
 
@@ -17,7 +17,7 @@ packages are retired. Wire contracts ship separately in [Sql.Protocol](../assima
 - **[SqlObjectName](sql-object-name.md)** — Validated decoded schema/object name components.
 - **[SqlDatabaseServerOptions](sql-database-server-options.md)** — Terminal drain deadline and peer-close linger.
 
-- **[SqlDatabaseEngineOptions](sql-database-engine-options.md)** — Statement and per-lock execution budgets.
+- **[SqlDatabaseEngineOptions](sql-database-engine-options.md)** — Statement grants, temp directories and quotas.
 - **[SqlDatabaseSession](sql-database-session.md)** — Nullable timeout overrides, execution and retry behavior.
 - **[SqlTimeoutException](sql-timeout-exception.md)** — CS05043/57014 and CS04044/55P03.
 
@@ -26,6 +26,9 @@ packages are retired. Wire contracts ship separately in [Sql.Protocol](../assima
 - **[SqlConstraintViolationException](sql-constraint-violation-exception.md)** — Named integrity failures and their single coded diagnostic.
 - **[Design](design.md)** — Dependency boundaries and implementation decisions.
 - **[Examples](examples/index.md)** — Source-backed usage and expected behavior.
+
+An eligible SELECT can spool a single oversized window partition, a membership subquery or a
+recursive CTE. See [query performance](../../../../database/sql/performance.md#root-sort-spilling).
 
 The SQL model engine of the Cohesion Data Platform: `SqlDatabaseEngine` manages database lifecycles;
 sessions execute real SQL through the planner (`Internal/SqlPlanner`) and plan executor
@@ -129,5 +132,8 @@ The `Listen` helper ships in `Database.Tcp`. Omit `AddServer` for embedded SQL.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowSpill.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveTables.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Assimalign.Cohesion.Database.Sql.csproj`.

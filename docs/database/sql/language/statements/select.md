@@ -255,15 +255,17 @@ states. Root INNER/LEFT/RIGHT/FULL hash joins spill only plain column keys; a co
 [hash aggregation](../../performance.md#hash-aggregation-and-distinct-spilling) and
 [join eligibility](../../performance.md#hash-join-spilling).
 
-Eligible final outputs, unordered CTAS sources, ordered index scans (primary or secondary), nested SELECTs and
-hash-aggregation output spool at their previous refusal boundary. Partitioned windows, set
-operations and nested-loop inners also spill. Fitting statements at the same grant/quota retain
-rows/order, volatile calls, sequence values, first error and RecordsExamined. Internal runs take
-no client-result slot. INSERT SELECT does not spill and its source stays uncharged (#1828).
+Eligible SELECT outputs, CTAS sources, window partitions, membership subqueries and recursive CTE
+rows and duplicate state can spill on memory pressure. Eligibility depends on the catalog,
+collations, record width and available temporary space. Internal runs take no client-result slot.
+INSERT SELECT keeps its source uncharged.
 See [complete eligibility, refusals and limits](../../performance.md#root-sort-spilling).
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowSpill.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveTables.cs`.
 - **Bounded selection and evaluation order** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlBoundedExecutionTests.cs`, `SqlBoundedSelectionRegressionTests.cs` and `SqlLanguageConformanceTests.cs` in the same directory.
 - **Implicit row and composition** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlConstantSelectTests.cs`.
 - **Wire results** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Client/tests/SqlSubqueryWireTests.cs`.

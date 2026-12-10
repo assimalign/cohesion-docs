@@ -12,7 +12,13 @@ public sealed record GqlDeleteStage(IReadOnlyList<string> Variables, bool Detach
 
 ## Behavior and exceptions
 
-Detach also removes incident relationships. Repeated references are deleted once; affected counts report actual deletions. Value bindings, restricted connected-node deletion and later references to deleted variables use CG03003; malformed/unbound deletion operands use CG05001. A direct RETURN after DELETE is CK00001; a following MATCH or NEXT can continue. Writes remain atomic with the rest of the statement. See [DELETE](../../../../database/graph/language/statements/delete.md).
+`Detach` also removes incident relationships. Repeating a deletion adds zero to the affected
+count. A writing CALL may still carry a deleted entity through an outer row or import. Identity
+comparison, a null test and another deletion are valid. Inspecting its properties or labels,
+using it as an anchor, updating it or returning it anywhere in a result raises `CG03003`.
+Malformed or unbound deletion operands raise `CG05001`. An immediate RETURN after a top-level
+DELETE raises `CK00001`. A CALL body can return independent values after deletion. Writes remain
+atomic with the rest of the statement. See [DELETE](../../../../database/graph/language/statements/delete.md).
 
 The record constructor stores its operands; semantic validation belongs to the planner. Location
 is the optional source span inherited from [GqlStage](gql-stage.md). Text parsing returns diagnostics;
@@ -22,6 +28,9 @@ no assigned SQLSTATE. See [composition diagnostics](../../../../database/graph/l
 ## Example
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var query = ((GqlQueryStatement)new GqlQueryParser().Parse(
     "MATCH (a) DELETE a MATCH (b) RETURN b")).GqlExpression;
 Console.WriteLine(query.Stages[1] is GqlDeleteStage); // True
@@ -35,6 +44,8 @@ The parser retains Match, Delete, Match, Return stages; execution applies deleti
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallDeletedEntityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlStage.Delete.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlLinearCompositionParserTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlLinearCompositionTests.cs`.

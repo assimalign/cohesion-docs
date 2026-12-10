@@ -60,8 +60,9 @@ projects are retired. Public component namespaces remain unchanged. The five Pro
 | [`Assimalign.Cohesion.Database.Types`](assimalign-cohesion-database-types/index.md) | Feature library | Public reference and runtime |
 | [`Assimalign.Cohesion.Database.Types.Text`](assimalign-cohesion-database-types-text/index.md) | Feature library | Public reference and runtime |
 
-[Database.Types.Text](assimalign-cohesion-database-types-text/index.md) provides versioned simple/English
-analysis and immutable tsvector values. No index or query uses this new child root yet.
+[Database.Types.Text](assimalign-cohesion-database-types-text/index.md) provides analyzers, immutable text vectors and queries,
+and per-vector matching and ranking. The Refs and Runtime packs carry the PostgreSQL and Snowball
+licenses under `licenses/Database.Types.Text/`.
 
 ## Architecture
 
@@ -168,8 +169,22 @@ those included by the current framework inventory.
 - **SDK** — [`Assimalign.Cohesion.Sdk.Database`](../../sdks/sdk-database/index.md).
 - **Parent** — [Resources](../index.md).
 
+## Retired package entries
+
+These entries record packages removed from the database surface.
+
+- [Blob.Replication](assimalign-cohesion-database-blob-replication/index.md)
+- [Documents.Replication](assimalign-cohesion-database-documents-replication/index.md)
+- [Graph.Replication](assimalign-cohesion-database-graph-replication/index.md)
+- [KeyValuePair.Replication](assimalign-cohesion-database-keyvaluepair-replication/index.md)
+- [Sql.Replication](assimalign-cohesion-database-sql-replication/index.md)
+- [Replication](assimalign-cohesion-database-replication/index.md)
+- [Governance](assimalign-cohesion-database-governance/index.md)
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/TextQuery.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Runtime/src/Assimalign.Cohesion.Database.Runtime.csproj`.
 - **Primary source** — `cohesion/resources/Database/README.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Hosting/docs/OVERVIEW.md`.
 - **Source** — `cohesion/.claude/rules/resource-areas.md`.

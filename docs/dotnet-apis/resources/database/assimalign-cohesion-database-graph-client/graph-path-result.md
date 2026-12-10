@@ -78,11 +78,18 @@ nonempty entity lists remain CG05001 on Execute even after composite negotiation
 ## Example
 
 ```csharp
+using System;
+
 var result = connection.QueryPathsAsync("MATCH (n:Absent) RETURN n");
 await foreach (var path in result) { /* consume paths */ }
 foreach (var warning in result.Diagnostics) Console.WriteLine(warning.Code);
 // With no Absent label: zero paths, then CG01010 on negotiated diagnostics.
 ```
+
+A read-only CALL can export a node for the outer path projection. Any write inside a CALL
+makes the entire path request ineligible. Enumeration then raises `GraphClientException` with
+`CG05001` before the graph is changed or the first path is delivered. The connection stays
+usable after this refusal.
 
 [SET](../../../../database/graph/language/clauses/set.md) and
 [REMOVE](../../../../database/graph/language/clauses/remove.md) are write stages and therefore
@@ -99,3 +106,4 @@ scalar RETURN rows and their affected count.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/src/GraphPathResult.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphWireDiagnosticTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphOptionalMatchWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.

@@ -70,9 +70,9 @@ come from a final GqlReturnStage. Supply per-stage tails on GqlReturnStage for e
 The original constructors expose a single-segment stage facade without changing call sites.
 Segments splits at NEXT and excludes the boundaries. See [GqlStage](gql-stage.md) for all leaves.
 
-[GqlCallStage](gql-call-stage.md) embeds a read-only returning query per incoming row. Imports
-retain their binding kinds across inner WITH/NEXT/composites; returned names join the outer row
-and may not shadow any outer binding (CG01024). Writing/unit bodies remain CK00001.
+[GqlCallStage](gql-call-stage.md) holds a returning or unit body. Returned names must be new in
+the outer scope (CG01024). A unit CALL preserves an input row once. ToString renders the body’s
+write clauses, including MERGE branches and DELETE.
 
 The composite constructor throws ArgumentNullException for null and retains the binary
 [GqlCompositeQuery](gql-composite-query.md). A standalone composite exposes an empty Stages list;
@@ -134,6 +134,9 @@ The explicit grouping capability is `GqlClauses.GroupBy` (`public const string G
 Checked against SavepointConformanceTests:
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var named = ((GqlQueryStatement)new GqlQueryParser().Parse("SAVEPOINT Keep;")).GqlExpression;
 Console.WriteLine(named.TransactionCommand); // Savepoint
 Console.WriteLine(named.SavepointName);      // Keep
@@ -142,6 +145,9 @@ Console.WriteLine(named.SavepointName);      // Keep
 Parsing changes no transaction state.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var composed = ((GqlQueryStatement)new GqlQueryParser().Parse(
     "LET x = 1 RETURN x NEXT LET y = x + 1 RETURN y")).GqlExpression;
 Console.WriteLine(composed.Stages.Count); // 5
@@ -151,6 +157,9 @@ Console.WriteLine(composed.Segments.Count); // 2
 Execution returns one row containing 2.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var statement = (GqlQueryStatement)new GqlQueryParser().Parse(
     "EXPLAIN RETURN DISTINCT 1 + 1 AS two");
 var query = statement.GqlExpression;
@@ -166,6 +175,9 @@ See [GqlSortItem](gql-sort-item.md#example) for AST inspection of directions, NU
 and parameterized paging.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var grouped = ((GqlQueryStatement)new GqlQueryParser().Parse(
     "MATCH (a) RETURN a.active AS active, count(*) AS n GROUP BY active")).GqlExpression;
 Console.WriteLine(grouped.GroupBy!.Count); // 1
@@ -179,6 +191,9 @@ each access. Execution consumes Stages, preserving interleaving with other claus
 [GqlSetStage](gql-set-stage.md), [GqlRemoveStage](gql-remove-stage.md) and their item variants.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var updates = ((GqlQueryStatement)new GqlQueryParser().Parse(
     "MATCH (a) SET a.age = 5 REMOVE a.old RETURN a.age")).GqlExpression;
 Console.WriteLine(updates.SetItems.Count);    // 1
@@ -193,6 +208,8 @@ Console.WriteLine(updates.RemoveItems.Count); // 1
 
 ## Sources
 
-- **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/Assembly/Assimalign.Cohesion.Database.Graph.Language/OVERVIEW.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/Internal/GqlPathRenderer.cs`.
+- **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryExpression.cs`.
 - **Execution and validation** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphReturnTests.cs`.

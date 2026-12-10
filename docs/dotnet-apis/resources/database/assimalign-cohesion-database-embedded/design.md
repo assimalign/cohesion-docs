@@ -15,18 +15,18 @@ deliberately thin.
 
 The facade can only be thin because of an invariant this project *enforces by existing*: **engines
 are self-sufficient libraries**. An engine owns its internal background workers — WAL flushing,
-checkpointing, version pruning — whether it runs embedded or hosted. `Database.Hosting` merely
-composes the per-model wire-protocol servers that front engines; it adds no behavior an embedded
-consumer would lose (since 2026-07-13 the engine's worker loops are engine-internal, always — there
-is no host scheduling to miss). If an engine ever requires the host to function, embedded consumers
+checkpointing, version pruning — whether it runs embedded or hosted. `Database.Hosting` composes the
+per-model wire-protocol servers and can host an HTTP admin endpoint. An embedded engine retains
+its background workers (since 2026-07-13 the engine's worker loops are engine-internal, always —
+there is no host scheduling to miss). If an engine ever requires the host to function, embedded consumers
 break — that is a design defect in the engine, not a missing feature here.
 
 ## Decisions
 
-- **Composition only.** `EmbeddedDatabase` registers engines, looks them up by name or model, and disposes them in reverse registration order. It does not proxy engine operations — consumers work with `IDatabaseEngine`/`IDatabase` directly, so embedded and hosted code paths stay identical.
-- **No DI.** Repo rule: `*.Hosting` is the only DI seam. Embedded consumers new up engines from their factories (`{Model}DatabaseEngine.Create(options)`); resources with DI wire this in their own hosting layer.
-- **Engine-name uniqueness enforced at composition**, ordinal-ignore-case, matching `IDatabaseEngine.Name` semantics elsewhere.
-- **Best-effort disposal with aggregation.** One failing engine must not leak the others' file handles; failures are collected and rethrown as `AggregateException`.
+- **Composition only.** `EmbeddedDatabase` registers engines, looks them up by name or model, and disposes them in reverse registration order. It does not proxy engine operations — consumers work with `DatabaseEngine`/`DatabaseInstance` directly, so embedded and hosted code paths stay identical.
+- **No DI.** Repo rule: `*.Hosting` is the only DI seam. Embedded consumers new up engines from their factories (`{Model}DatabaseEngine.Create(name, options)`); resources with DI wire this in their own hosting layer.
+- **Engine-name uniqueness enforced at composition**, ordinal-ignore-case, matching `DatabaseEngine.Name` semantics elsewhere.
+- **Best-effort disposal with aggregation.** Disposal continues after an engine fails and reports the collected failures in `AggregateException`. An `OutOfMemoryException` propagates immediately.
 
 ## Non-goals
 

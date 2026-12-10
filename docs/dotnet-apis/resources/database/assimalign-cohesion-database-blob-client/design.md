@@ -54,7 +54,8 @@ flowchart LR
 | `Assimalign.Cohesion.Database.Protocol` | Family validation, frame envelope, startup and error vocabulary |
 | `Assimalign.Cohesion.Connections` | Transport-neutral connection factory |
 
-Public APIs are client interfaces, a static factory, options, and a typed exception. Blob consumes
+The public API exposes the sealed `BlobClient` and `BlobConnection` classes, a static client factory,
+options, and a typed exception. Blob consumes
 the shared streaming exchange contract without changing its own caller-facing connection contract or
 its model's wire protocol. Explicit codecs and ordinary generic delegates keep the implementation
 compatible with `net10.0` and NativeAOT without reflection. The streaming migration adds no
@@ -66,25 +67,26 @@ Upload sends `Write(container, name, overwrite)` followed by `BlobProtocolTransf
 shared Blob helper sends start metadata, reads one at-most-65,536-byte source chunk, sends it, and
 waits for a cumulative acknowledgement before advancing the source. It verifies known length and
 finishes with `TransferComplete(actualLength)`. The client then requires a second
-`TransferComplete` from the server with the same count: this is publication acknowledgement. The
+`TransferComplete` from the server with the same count to acknowledge the completed upload. The
 caller's stream stays open on success, cancellation, and failure.
 
-Acknowledgement of each chunk only establishes destination acceptance. The server's explicit
-transaction publishes metadata after verified transfer completion, successful destination disposal,
-and commit. Premature EOF, incorrect counts, failed source reads, cancellation, or disconnect during
-reception abort the transaction. A preexisting blob remains visible until replacement commits; no
+Acknowledgement of each chunk only establishes destination acceptance. The server verifies transfer
+completion and disposes the destination. It commits an automatic upload before acknowledging it.
+An upload in an open host transaction waits for host commit to publish. Premature EOF, incorrect
+counts, failed source reads, cancellation, or disconnect during reception abort the transaction.
+A preexisting blob remains visible until replacement commits; no
 partial replacement or partial new blob is readable.
 
 There is no idempotency token or exactly-once claim. If the client sends completion and then loses
 the connection or is canceled, the server may already have committed the complete blob. A failed
 client call alone cannot distinguish that outcome from an aborted upload. Successful return is
-stronger: it confirms receipt of the matching publication acknowledgement.
+stronger: it confirms receipt of the matching upload acknowledgement.
 
 ## Streaming downloads and bounded memory
 
-Downloads implement `IDatabaseStreamingExchange`. Its `OpenAsync` phase sends the Blob read request
+The download exchange derives from `DatabaseStreamingExchange`. Its `OpenCoreAsync` override sends the Blob read request
 and validates `TransferStart`; `DownloadAsync` returns only after that validation, so errors before
-startup fail the method itself. Its `CopyToAsync` phase passes the metadata, frame adapters, and
+startup fail the method itself. Its `CopyToCoreAsync` override passes the metadata, frame adapters, and
 borrowed destination stream to `BlobProtocolTransfer.ReceiveAsync`, which verifies chunks, counts,
 acknowledgements, and terminal completion. This is Blob-specific wire work. The shared client runs
 the producer and owns the content stream and its lifetime. `BlobDownloadStream` is only an exception
@@ -134,7 +136,7 @@ the server declared a length.
 ## Cancellation, disposal, and pooled leases
 
 Each connection allows only one exchange. Starting another while one is active fails promptly with
-`InvalidOperationException`. Downloads call `IDatabaseConnection.ExecuteStreamingAsync`, so a
+`InvalidOperationException`. Downloads call `DatabaseConnection.ExecuteStreamingAsync`, so a
 healthy typed connection retains its caller-owned shared pool lease until connection disposal; a
 background producer cannot accidentally return that lease while using frames. Normal verified
 completion releases the operation slot, even if some verified bytes remain in the download's bounded
@@ -171,7 +173,7 @@ frame-only adapters for completed transport pipes that report `InvalidOperationE
 preserve existing Blob upload and metadata diagnostics without changing SQL or `Key`-Value transport
 behavior. Downloads use the shared streaming frame adapters for that normalization. These adapters
 do not control connection health or intercept errors from caller-owned streams. Blob-specific
-codecs, transfer validation, acknowledgements, publication acknowledgement, metadata shapes, and
+codecs, transfer validation, chunk and upload acknowledgements, metadata shapes, and
 typed exception mapping remain in Blob; producer coordination, content buffering, cancellation, and
 connection release belong to the shared client.
 

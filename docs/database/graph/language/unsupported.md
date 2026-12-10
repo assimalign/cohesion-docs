@@ -1,10 +1,11 @@
 # Unsupported GQL features
 
 The executable GQL subset rejects recognized features outside its bounded profile.
-[CASE](expressions/case.md), [COALESCE](expressions/coalesce.md), [NULLIF](expressions/nullif.md),
-[list/map values](expressions/list-values.md) and [subscripts/member access](expressions/property-access.md) execute.
 
 > **Status:** Partial. This matrix records the current executable profile and delivery limits.
+
+[CASE](expressions/case.md), [COALESCE](expressions/coalesce.md), [NULLIF](expressions/nullif.md),
+[list/map values](expressions/list-values.md) and [subscripts/member access](expressions/property-access.md) execute.
 
 ## Capability matrix
 
@@ -30,8 +31,8 @@ The examples below are rejected forms, not executable syntax diagrams.
 | Stored composite property values | Recognized, not supported (`CK00001`) for syntax; `CG03003` for parameters | MATCH/INSERT/CREATE/SET stored properties stay scalar-only |
 | Full-query EXISTS bodies, parenthesized EXISTS operands, COUNT/COLLECT blocks and bare pattern predicates | Recognized, not supported (`CK00001`) | [Braced pattern EXISTS](expressions/exists.md) and NOT EXISTS execute |
 | Pattern-comprehension extensions | Outside the form | Explicit modes/selectors and parenthesized quantified groups; [pattern comprehensions](expressions/pattern-comprehensions.md) execute |
-| Projection after deletion | Recognized, not supported (`CK00001`) | `DELETE a RETURN a` |
-| Named procedures, writing/unit CALL bodies and CALL IN TRANSACTIONS | Recognized, not supported (`CK00001`) | `CALL proc(...) YIELD ...`; read-only [inline CALL](clauses/next.md#inline-call-subqueries) with RETURN executes |
+| Projection immediately after a top-level DELETE | Recognized, not supported (`CK00001`) | `DELETE a RETURN a`; a CALL body may return a live value after DELETE |
+| Named procedures and CALL IN TRANSACTIONS | Recognized, not supported (`CK00001`) | `CALL proc(...) YIELD ...`; [inline CALL](clauses/next.md#inline-call-subqueries) accepts returning and unit bodies |
 | Server, database, graph, or schema selection | Recognized, not supported (`CK00001`) | `USE`, `CREATE DATABASE`, `CREATE GRAPH`, `DROP GRAPH`, `ALTER SCHEMA`, `SHOW DATABASES`, `SESSION SET GRAPH` |
 | Schema forms beyond the subset | Recognized, not supported (`CK00001`) | UNIQUE/KEY constraints, composite indexes/constraints, relationship-property indexes, closed graph types and unsupported constraint type forms; [schema DDL](statements/create-index.md) executes |
 | Transaction options | Rejected (`CG00002`) | WORK, TRAN, READ ONLY/WRITE, isolation and DEFERRABLE suffixes on BEGIN/START |
@@ -84,6 +85,8 @@ statement excludes ExecutePaths. [Linear composition](clauses/next.md) documents
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlQueryParserTests.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlLanguageProfile.cs`.

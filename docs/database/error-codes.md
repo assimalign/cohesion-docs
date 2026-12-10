@@ -1,7 +1,8 @@
 # Database error codes
 
-A runtime diagnostic identity has two uppercase letters and five decimal digits. Branch on the
-complete code, such as `CS05067`, rather than a prefix, numeric suffix, message or SQLSTATE.
+Database runtime diagnostics use a two-letter prefix and five decimal digits.
+
+Branch on the complete code, such as `CS05067`, rather than a prefix, numeric suffix, message or SQLSTATE.
 Identities are append-only; retired identities remain reserved and `00000` is unassigned.
 
 | Prefix | Owner | Authoritative per-model registry |
@@ -58,15 +59,15 @@ SQLSTATE mappings are documented code mappings, not separate wire fields.
 StorageTempException exposes Code separately from its unprefixed message. These conditions
 refuse disposable work without taking durable databases offline; they have no assigned SQLSTATE.
 Eligible SQL sorts, hash aggregation/DISTINCT, hash joins, retained SELECT outputs (including
-nested SELECTs and unordered CTAS sources), partitioned window stages, set operations and
-nested-loop inners use this substrate.
+nested SELECTs and unordered CTAS sources), window partitions, membership subqueries, recursive
+CTEs, set operations and nested-loop inners use this substrate.
 
 | Code | Meaning and trigger |
 | --- | --- |
 | CK05001 | Engine physical temporary-byte quota exceeded |
 | CK05002 | Statement physical temporary-byte quota exceeded where more quota can permit completion; oversized/unencodable SQL rows retain CS05067 at every quota |
 | CK05003 | New temporary page would cross the engine free-space floor |
-| CK05004 | Temporary page/record integrity failure, including the join directory hash check, or retry of a previously failed reader |
+| CK05004 | Temporary page/record integrity failure, including the join directory hash check, a read after seeking into a record length or payload, or retry of a failed reader |
 | CK05005 | Temporary space unavailable: probe, lease, sweep, create, read, write or close I/O failure |
 | CK05006 | Encoded sort record exceeds its declared maximum |
 
@@ -81,7 +82,7 @@ joins, sorts, grouping, set operations and caches. The default StatementMemoryBu
 eligible root ORDER BY and ordered DISTINCT, including CTAS source roots, plus eligible plain
 hash aggregation/DISTINCT and root hash joins spill where their
 reservation would refuse. Every eligible retained SELECT output now has a spill owner, including
-final/unordered CTAS output, ordered index scans (primary or secondary), nested SELECTs, hash output, partitioned windows,
+final/unordered CTAS output, ordered index scans (primary or secondary), nested SELECTs, hash output, window partitions,
 set operations and loop inners. Excluded owners still need sufficient memory. See [spill exclusions and lifetime](sql/performance.md#root-sort-spilling).
 When plain bytes fill the grant first, window/JSON memory refusals also use CS05067. With no
 plain bytes live, their grants retain CS05079 and CS05094. A declared-script CTAS refusal stays
@@ -97,12 +98,15 @@ CREATE [UNIQUE] INDEX and UNIQUE/PRIMARY KEY constraints report CS05067 directly
 migration/rollback rebuilds report CS03402 with CS05067 as cause. These are new build refusals;
 increase the statement budget. See [witnesses](sql/language/statements/create-index.md#building-over-existing-data).
 
-INSERT SELECT does not spill and its source stays uncharged (#1828). Membership vectors,
-recursive CTEs, ordered DISTINCT's seen set, joined DML, SQL/JSON, deferred collations and cells
-the temp codec cannot encode retain their refusals. A single oversized window partition retains
-CS05079 (or the original CS05067 when plain bytes filled first); non-equi FULL retains planning
-CS05070. Failed new operator fallbacks preserve the original memory code/message with their temp
-cause in exception data; pre-existing CK05 failures retain their code. No code is retired.
+Eligible IN, ANY and ALL subqueries and recursive CTEs spill to temporary storage, including the
+recursive UNION duplicate index. A recursive record that cannot be encoded within 16,384 bytes retains CS05067.
+An oversized membership value preserves the original refusal, which can be CS05079 inside a window
+or CS05067. An oversized window partition, including an implicit single partition, can spill. If the fallback cannot run, the original CS05079 or CS05067 is preserved.
+A recursive UNION seen-set writeback can surface CK05002 to a competing reservation. Later probes
+of that failed index return the same error. A catalog with a SQL-defined function disables
+membership and recursive spills and the indexed fallback for an oversized window partition.
+INSERT SELECT, ordered DISTINCT’s separate seen set, joined DML and SQL/JSON retain their own
+limits. See [eligibility and refusal conditions](sql/performance.md#root-sort-spilling).
 
 ## SQL COPY TO STDOUT
 
@@ -432,6 +436,16 @@ TextErrorCode outside the model diagnostic namespace. No model translates these 
 | `InvalidUnicode` | Input contains an invalid Unicode scalar sequence |
 | `InvalidLexeme` | Explicit lexeme is empty, contains a null or exceeds 2,047 UTF-8 bytes |
 | `VectorTooLarge` | Vector lexeme/position payload exceeds 1,048,575 bytes |
+| `QuerySyntax` | `Invalid full-text query syntax.` |
+| `QueryTooLarge` | `A query operand exceeds 2046 UTF-8 bytes or starts at offset 1048575 or greater.` |
+| `QueryTooDeep` | `Full-text query nesting exceeds 4096 levels.` |
+| `InvalidQueryDistance` | `A phrase distance must be between 0 and 16384.` |
+| `UnsupportedQueryConstruct` | `Unsupported Lucene query construct '{0}'.` |
+| `InvalidRankWeights` | `Supply at least four rank weights. Each of the first four must be at most one or NaN.` |
+
+`TextException.Position` is a zero-based UTF-16 offset when input location is available. The
+message then uses the template `{0} UTF-16 offset {1}.` Failures without a location have a null
+position.
 
 ## Graph catalog requirement
 
@@ -489,7 +503,7 @@ RECURSIVE ... MERGE remain CK00001. Plain WITH ... MERGE executes. No format cha
 | CS02065 | Anchor, recursive output or declared column-list width mismatch | 42601 |
 | CS02066 | UNION changes the anchor type, domain or modifiers; cast hint | 42804 |
 | CS02067 | UNION changes or conflicts with anchor collation; COLLATE hint | 42P21 |
-| CS05067 | Retained recursive tables, buffers, DISTINCT state or consumer scratch exceed statement memory | 53200 |
+| CS05067 | Recursive rows or duplicate keys cannot spill, or consumer scratch or a minimum working set exceeds the grant | 53200 |
 | CS05090 | Internal invariant: a CTE opens more readers than its plan counted | XX000 |
 
 ## OQL null placement
@@ -680,9 +694,8 @@ count before FILTER/arguments across functions, partitions and stages, including
 Equal cached frames spend none. ANALYZE reports frame_visits, transitions, inverse_transitions
 and boundary_visits. CS05079 covers window grant exhaustion with no plain SELECT bytes live;
 when plain bytes fill the grant first it uses CS05067 (53200). DML/recursive cache admission to
-the window owner can also use CS05067. Eligible partitioned stages spill; a single partition
-above the remaining grant still refuses with the original code. See the linked memory section for
-eligibility and no-spill fixture limits.
+the window owner can also use CS05067. Eligible stages can spill one partition larger than the remaining grant. A failed fallback
+preserves the original memory code. See [window spilling](sql/performance.md#root-sort-spilling).
 
 ## GQL composite queries
 
@@ -764,9 +777,9 @@ See [set operations](document/language/statements/select.md#set-operations).
 
 ## OQL MERGE and windows
 
-[MERGE](document/language/statements/index.md#merge-planning) parses, renders, binds, plans and
-explains, but execution remains unavailable. [Windows](document/language/statements/select.md#windows)
-execute eight ranking/navigation functions. None of these diagnostics has an assigned SQLSTATE.
+[MERGE](document/language/statements/merge.md) executes matched updates and deletes
+and unmatched inserts. [Windows](document/language/statements/select.md#windows) execute ranking,
+navigation, frame value and aggregate functions. These diagnostics have no assigned SQLSTATE.
 
 | Code | Meaning and trigger |
 | --- | --- |
@@ -777,21 +790,75 @@ execute eight ranking/navigation functions. None of these diagnostics has an ass
 | CD01043 | Copied window supplies PARTITION BY/replaces ORDER BY, or direct OVER has neither/both name and specification |
 | CD01044 | Window in an invalid position or window-only function without OVER |
 | CD01045 | Window nested in another window's argument or key |
-| CD05022 | MERGE execution is not available yet; EXPLAIN MERGE remains available |
+| CD01046 | Multiple MERGE UPDATE or DELETE actions select one target document. `MERGE selected more than one UPDATE or DELETE for target '{0}'.` |
+| CD01047 | Frame start and end categories cannot form a frame. `The window frame start and end categories cannot form a frame.` |
+| CD01048 | An explicit frame has no ORDER BY after named windows resolve. `An explicit window frame requires ORDER BY.` |
+| CD01049 | The function does not accept an explicit frame. `This function does not accept an explicit window frame.` |
+| CD01050 | FROM FIRST or FROM LAST modifies a function other than NTH_VALUE. `FROM FIRST or FROM LAST requires NTH_VALUE.` |
+| CD01051 | Null treatment modifies a function other than FIRST_VALUE, LAST_VALUE, NTH_VALUE, LAG or LEAD. `This function does not accept RESPECT NULLS or IGNORE NULLS.` |
+| CD01052 | OVER is applied to a known scalar function. `OVER requires an aggregate or window function.` |
+| CD01053 | A parenthesized specification copies a named window with a frame. `A named window with a frame cannot be copied.` |
+| CD05018 | The statement memory budget is exceeded, including retained MERGE actions, window frames, replay inputs or results |
+| CD05020 | The statement work budget is exhausted, including MERGE probes and window evaluation |
+| CD05022 | Retired and reserved following the introduction of MERGE execution |
+| CD05023 | Multiple MERGE INSERT actions select the same destination key. `MERGE selected more than one INSERT for document key '{0}'.` |
+| CD05024 | Frame recomputation for registered aggregates or volatile inputs exceeds 1,000,000 input visits in one statement. `Window frame recomputation exceeds 1,000,000 input visits in this statement.` |
 
-CD05018 also covers charged index builds and window retained state; CD05020 covers window work.
-Function registration now refuses all twelve window names with ArgumentException before build.
-Existing CK00001 retains conservative MERGE shapes and deferred frames/aggregate/value windows.
+A RANGE offset raises CK00001 with `RANGE offsets are not supported.` An invalid NTH_VALUE index
+uses CK00001 with `NTH_VALUE requires a positive Int64 integer literal index.` With OVER, an
+unknown function reports CD00008 before window-modifier validation. CD00006 covers invalid
+function arity. An invalid ALL or DISTINCT argument list on an aggregate window uses CD01029.
+Aggregate overflow uses CD02007.
+
+MERGE uses CD02008 for an invalid insert key or an unrepresentable document value. An insert key
+that already existed in the statement snapshot raises CD03012. A concurrent destination change
+can raise CD04102. RETURNING retains its CD05019 depth limit.
 
 ## GQL inline CALL
 
-CG01024 rejects a returned CALL name that shadows an outer binding, including imports and
-RETURN * expansion. It has no assigned SQLSTATE. Read-only returning bodies execute with
-omitted or explicit variable scopes; writing/unit bodies, named procedures, FOREACH and
-CALL IN TRANSACTIONS retain CK00001. See [CALL scope and diagnostics](graph/language/clauses/next.md#inline-call-subqueries).
+Returning and unit [CALL subqueries](graph/language/clauses/next.md#inline-call-subqueries) share
+statement work and memory. The following conditions have no assigned SQLSTATE.
+
+| Code | Meaning and trigger |
+| --- | --- |
+| CG00002 | Nonempty CALL body ends in WITH, or its final segment neither writes nor returns. `A CALL body must end with RETURN or contain a data-modifying clause. WITH cannot conclude the body.` |
+| CG00007 | A write inside a nested CALL is incompatible with read-only catalog introspection |
+| CG01024 | Returned name shadows an outer binding, including imports and star expansion |
+| CG01025 | Warning when OPTIONAL modifies a unit CALL, which already preserves every input. `OPTIONAL is redundant on a unit CALL.` |
+| CG03003 | A statement with a writing CALL inspects, updates, matches through, or delivers an entity it deleted earlier. `The entity was deleted earlier in this statement.` |
+| CG05001 | A returning CALL concludes the enclosing query, or ExecutePaths receives a writing query |
+| CG05029 | A composite operand writes directly outside a CALL |
+| CG05033 | A composite operand contains a writing CALL, or a CALL combines a composite query with a write. `A composite query cannot materialize writes for each CALL invocation.` |
+| CK00001 | An empty, EXPLAIN, catalog, schema or transaction CALL body uses `CALL requires a nonempty query body.` Named procedures, FOREACH and CALL IN TRANSACTIONS also use CK00001. |
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphUpdates.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Subqueries.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Composite.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Evaluation/DocumentExpressionEvaluator.WindowFold.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentMergeAtomicityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentMergeExecutionTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.RecursiveLifetime.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Binding/SqlBoundTableCache.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentAggregateMemory.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Properties/ErrorMessages.resx`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/Properties/ErrorMessages.resx`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Properties/ErrorMessages.resx`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallDeletedEntityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Call.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/StorageTempRunReader.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowPartition.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlRecursiveSpool.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlMembershipVector.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Properties/ErrorMessages.resx`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Exceptions/TextException.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md`.
 - **T3 batch 6** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md`, code/tests and `cohesion/docs/EVENT_SOURCES.md` at `a3daa99a0`.
 
 - **T3 batch 5** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md`, code/tests and `cohesion/docs/EVENT_SOURCES.md` at `2dd935103`.

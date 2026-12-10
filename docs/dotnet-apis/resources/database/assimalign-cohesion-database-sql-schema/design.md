@@ -25,16 +25,11 @@ The package directly references only `Assimalign.Cohesion.Database` and
 without taking a dependency on the SQL engine, SQL storage, Connections.Tcp, or Hosting. The area's
 root independently composes its generic child roots; this package does not invert that direction.
 
-`SqlSchema.Compile` is the ordinary composition-root entry point: it declares and compiles a SQL
-schema without making the caller repeat `EngineModel.Sql`. It delegates to the same
-`SqlSchema.Create` and `SqlSchemaCompiler` path, so validation, canonical documents, and hashes
-remain identical. `Create` still returns an `ISqlSchema`, built by internal implementations of
-`ISqlSchemaBuilder` and the table/type/principal builder contracts, for build tooling and callers
-that compile a declaration they did not author. `SqlSchemaCompiler` accepts only `EngineModel.Sql`
-and lowers that retained C# declaration into `SqlCompiledSchema`. The derived type carries SQL
-tables, columns, keys, indexes, constraints, types, functions, triggers, principals, grants, and
-extensions. The root `CompiledSchema` carries only identity and a canonical document, with SHA-256
-hashing shared across models.
+`SqlSchema.Compile(name, configure)` declares and compiles a SQL schema in one step. It calls
+`SqlSchema.Create(name, configure).Compile()`. Applications can also keep the concrete
+`SqlSchema` declaration and compile it later. Its instance method caches the compiled result.
+`SqlCompiledSchema` is a standalone sealed type that exposes tables, types and principals,
+along with the canonical document and its hash.
 
 Tables, indexes, and constraints in a compiled schema always report `DatabaseObjectOwner.Schema`:
 applying them is code-first provisioning, and session DDL must not mutate the resulting catalog
@@ -174,6 +169,10 @@ canonicalizes it before applying any step. The retained typed Index builder stay
 construct compiled metadata to declare a partial index:
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Sql.Schema;
+
 var index = new CompiledSchemaIndex("uq", ["k"], IsUnique: true, Predicate: "active");
 Console.WriteLine(index.Predicate); // active
 ```
@@ -240,6 +239,8 @@ added. See [file phases and remaining runtime checks](../../../sdks/sdk-database
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/SqlSchema.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/SqlCompiledSchema.cs`.
 - **TYPE safety** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/SqlSchemaMigrationPlanner.cs`, `tests/SqlTypeMigrationSafetyTests.cs` and `tests/SqlDomainMigrationTests.cs` at `0b00f181e`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Schema/src/Assimalign.Cohesion.Database.Sql.Schema.csproj`.

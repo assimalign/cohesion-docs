@@ -279,6 +279,9 @@ cannot be dropped. CS03401 is an Error diagnostic with no assigned SQLSTATE.
 On a fresh in-memory engine, the ordinary lifecycle is:
 
 ```csharp
+using Assimalign.Cohesion.Database.Sql;
+using Assimalign.Cohesion.Database.Types;
+
 await using var engine = SqlDatabaseEngine.Create("sales-engine", new());
 var database = await engine.CreateDatabaseAsync("sales", Collation.CaseInsensitive);
 await database.DisposeAsync();
@@ -2295,7 +2298,9 @@ pay per reference. Separate equal objects each pay. Outputs and keys share a col
 two live buffers each pay for a shared value. Eligible root ORDER BY and ordered DISTINCT spill
 where their reservation would refuse CS05067. Eligible root hash joins, normalized join buffers
 and plain hash aggregation/DISTINCT also spill. Eligible outputs, independent nested SELECTs,
-partitioned windows, set operations and nested-loop inners now spool at their prior refusal.
+set operations and nested-loop inners can spool. Membership subqueries can spill their evaluated
+child rows or comparison vector. Independent vectors serve the statement and correlated vectors
+serve one outer row. An eligible window can spool one oversized partition, explicit or implicit.
 Plain bytes that fill the grant first also
 cause window/JSON memory refusals to use CS05067. Without plain bytes live, those retain CS05079
 and CS05094. INSERT SELECT and DML subquery sources keep their existing policy.
@@ -2394,8 +2399,10 @@ end after success. Cascade retries reuse associations and reacquire source inten
 [WITH RECURSIVE](../../../../database/sql/language/clauses/with.md) binds all list names in dependency order. The non-recursive
 term fixes output width, types, modifiers, domains and collations; use the cast or COLLATE hint
 to preserve that contract. Recursive UNION ALL/DISTINCT fixpoints execute on demand through shared
-readers. Single-pass scans reclaim consumed history; retained rows, DISTINCT state and consumer
-scratch share StatementMemoryBudget. All definitions bind, but unused definitions do not execute.
+readers. Single-pass scans reclaim consumed history. Eligible working rows and shared result
+rows can move to an indexed run with independent prefix readers. The `UNION` duplicate index
+survives a blocking consumer's use of the remaining grant. Other scratch still has to fit.
+All definitions bind, but unused definitions do not execute.
 Mutual recursion, recursive UNION ORDER BY/LIMIT/FETCH/OFFSET, SELECT locking tails and WITH
 RECURSIVE ... MERGE remain CK00001. Plain WITH ... MERGE executes. No format changes apply.
 
@@ -2412,7 +2419,7 @@ RECURSIVE ... MERGE remain CK00001. Plain WITH ... MERGE executes. No format cha
 | CS02065 | Anchor, recursive output or declared column-list width mismatch | 42601 |
 | CS02066 | UNION changes the anchor type, domain or modifiers; cast hint | 42804 |
 | CS02067 | UNION changes or conflicts with anchor collation; COLLATE hint | 42P21 |
-| CS05067 | Retained recursive tables, buffers, DISTINCT state or consumer scratch exceed statement memory | 53200 |
+| CS05067 | Recursive memory admission fails for ineligible state, a row that cannot be spooled or scratch that must fit the grant | 53200 |
 | CS05090 | Internal invariant: a CTE opens more readers than its plan counted | XX000 |
 
 ## Owned sequence diagnostics
@@ -2469,9 +2476,9 @@ count before FILTER/arguments across functions, partitions and stages, including
 Equal cached frames spend none. ANALYZE reports frame_visits, transitions, inverse_transitions
 and boundary_visits. CS05079 covers window grant exhaustion with no plain SELECT bytes live;
 when plain bytes fill the grant first it uses CS05067 (53200). DML/recursive cache admission to
-the window owner can also use CS05067. Eligible partitioned stages spill; a single partition
-above the remaining grant still refuses with the original code. See the linked memory section for
-eligibility and no-spill fixture limits.
+the window owner can also use CS05067. Eligible windows can spill even when one partition exceeds
+the remaining grant, including a window without `PARTITION BY`. When a spill cannot satisfy the
+original memory refusal, the caller receives that refusal. See the [window spill limits](../../../../database/sql/performance.md#remaining-refusals).
 
 ## SQL transaction isolation
 
@@ -2587,8 +2594,17 @@ preflight before recovery or any other write. Clean and crashed file sets remain
 When both model metadata and B-tree stamps are old, the catalog/data-storage marker precedes B-tree roots, so the
 single refusal is CS06041. See [combined refusal order](../../../../database/error-codes.md#combined-format-refusals).
 
+## Session execution (#1576, 2026-10-16)
+
+`SqlDatabaseSession` derives from `DatabaseLanguageSession<SqlQueryRequest>` for typed and text
+execution. `SqlQueryRequest` owns its typed `Statement` and optional `Parameters` over
+the memberless `DatabaseRequest` root. Results use the `DatabaseResult` family.
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlRecursiveSpool.cs`.
 - **Joint deferred jobs, key names and script indexes** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlDeferredProvisioningTests.cs`, `SqlJointTypeMigrationTests.PrimaryKeyFix.cs`, `SqlJointTypeMigrationTests.ScriptIndexFix.cs` and `SqlJointTypeMigrationTests.ScriptPromotionFix.cs` in the same directory; events follow `src/Internal/EventSource/SqlDatabaseEventSource.cs` and `src/Internal/Provisioning/SqlSchemaProvisioner.JointMigration.cs` in that project.
 - **Kept-table migrations** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.JointMigration.cs` and `tests/SqlJointTypeMigrationTests.KeepOwners.cs`.
 
@@ -2618,9 +2634,3 @@ single refusal is CS06041. See [combined refusal order](../../../../database/err
 - **Joint TYPE migrations** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Provisioning/SqlSchemaProvisioner.JointMigration.cs`, `SqlSchemaProvisioner.JointSpace.cs` and `tests/SqlJointTypeMigrationTests.cs` with its partials at `0b00f181e`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Assimalign.Cohesion.Database.Sql.csproj`.
-
-## Session execution (#1576, 2026-10-16)
-
-`SqlDatabaseSession` derives from `DatabaseLanguageSession<SqlQueryRequest>` for typed and text
-execution. `SqlQueryRequest` owns its typed `Statement` and optional `Parameters` over
-the memberless `DatabaseRequest` root. Results use the `DatabaseResult` family.

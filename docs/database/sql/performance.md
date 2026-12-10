@@ -1,8 +1,9 @@
 # SQL query performance
 
-SQL chooses among eligible access paths using bounded probes under the statement snapshot. No
-persisted statistics or standalone ANALYZE command exists. Each range count examines at most 512
-physical entries and 32 page visits; invisible entries, descent pages and stopping keys consume
+SQL chooses access paths and accounts for the memory and temporary space a query consumes.
+
+The optimizer uses bounded probes without persisted statistics or a standalone ANALYZE command.
+Under the statement snapshot, each range count examines at most 512 physical entries and 32 page visits; invisible entries, descent pages and stopping keys consume
 work. Incomplete counts are lower bounds, and unknown inputs use heuristics. Probes use the tree
 read latch and validate table/index identities around the count, without transaction object locks.
 
@@ -54,8 +55,8 @@ await using var engine = SqlDatabaseEngine.Create("orders", options);
 The positive byte budget defaults to 64 MiB and covers retained SELECT buffers. Eligible root
 ORDER BY, ordered DISTINCT, eligible hash joins and plain hash aggregation/DISTINCT spill where
 they would otherwise refuse CS05067 (53200). Every eligible retained SELECT output also has
-a spill owner, including nested results, set operations and partitioned windows. File engines use
-configured temporary space; in-memory engines need an explicit TempDirectory. Fitting sorts retain their existing path.
+a spill owner. Eligible windows, membership subqueries and recursive CTEs also use temporary space.
+File engines use their configured temporary space. In-memory engines require an explicit `TempDirectory`.
 
 ## Statement memory
 
@@ -128,12 +129,31 @@ persisted statistics. EXPLAIN identifies `OrderedIndexScan`, its direction and `
 
 ## Recursive query memory
 
-[WITH RECURSIVE](language/clauses/with.md#on-demand-evaluation-and-memory) reclaims single-pass consumed rows. Rescans and DISTINCT retain
-history or membership; selected results still materialize before delivery. The default 64 MiB grant
-holds roughly 500,000 single-BIGINT UNION ALL counter results by executor accounting; payloads and
-other retained state change this capacity. COUNT(*) over the tested million-row counter instead
-retains less than 32 KiB. Bounded-state infinite consumers require cancellation; retaining consumers
-exhaust the grant with CS05067 (53200). There is no fixed row/depth limit or spill.
+A [recursive CTE](language/clauses/with.md#on-demand-evaluation-and-memory) produces rows on demand.
+When its working rows or shared result exceed the remaining grant, an eligible SELECT can continue
+in temporary storage. Each consumer reads its own position in the produced rows. `UNION` can spill
+its duplicate index and compares full rows under their column collations. `UNION ALL` skips that
+index. Early `LIMIT` and `EXISTS` retain their stopping points. Other scratch still must fit.
+If another operator needs the duplicate index's memory and writing that state exhausts the temp
+quota, the reservation raises `CK05002`. Later probes of the index rethrow that failure.
+
+## Membership subqueries
+
+An eligible `IN`, `NOT IN` or quantified subquery can spill while retaining its child result or
+building its comparison vector. The executor transfers the evaluated prefix and continues reading
+the child. An independent vector belongs to the statement. A correlated vector belongs to the
+current outer row. Equality probes use a collation-aware index. Ordered comparisons retain extrema.
+Empty inputs and NULL keep their [ordinary truth values](language/expressions/quantified-comparisons.md).
+
+The recursive and membership spill paths require a catalog that permits indexed partitions. A
+SQL-defined function, even one with only value-type parameters, excludes these paths. DML sources
+retain their existing memory policy. A membership comparison can build an index for the collation
+resolved at probe time.
+
+The recursive and membership operators share the statement temp quota. Encoded rows are limited to
+16,384 bytes. Internal runs consume no returned-result slot. A group or aggregate directly over a
+subquery-filtered input can still exhaust memory while collecting the passing rows, even after its
+membership child spilled. The same filter inside a derived table can feed a streaming `COUNT(*)`.
 
 ## Joined mutations
 
@@ -252,7 +272,7 @@ File engines use configured temporary space; in-memory engines require an explic
 | Independent nested SELECT and derived/view/CTE cache | Inherits outer permission; retains spilled output or drains a refusing cache copy once; reads decode in encounter order |
 | Hash-aggregation output | Output can spool even when aggregate states fit; hash-state eligibility still applies |
 | ORDER BY, bounded OFFSET + LIMIT and ordered DISTINCT sort | Stable ties, first sorted representative and pagination retained; ordered DISTINCT's seen set must fit |
-| Partitioned window stage | Sorts saved input/keys, computes one charged partition at a time, then restores input ordinal order before the next group/final projection |
+| Window stage | Sorts by window keys and input ordinal, uses indexed temporary rows for an eligible oversized partition and restores input order between groups |
 | UNION ALL | Appends converted operands in encounter order |
 | UNION | Keeps the first occurrence under common-type comparison through bounded hash partitions and encounter ordinals |
 | INTERSECT / EXCEPT, including ALL | Stages both converted inputs, partitions counts/representatives, then restores left order; ALL keeps the first min(m,n) left copies or skips the first n respectively |
@@ -266,13 +286,12 @@ spill permission to excluded correlated/lateral execution owners.
 
 ### Remaining refusals
 
-Membership vectors (`NOT IN`, `IN` and quantified comparisons), recursive CTEs, a single window
-partition larger than the grant, ordered DISTINCT's seen set, joined DML (#1828), SQL/JSON,
-deferred collations and cells the temp codec cannot encode retain their refusals. Non-equi FULL
-joins refuse CS05070 during planning. **INSERT SELECT does not spill and its source stays uncharged
+Ordered DISTINCT's seen set, joined DML, SQL/JSON, deferred collations and cells the temp
+codec cannot encode retain their refusals. Non-equi FULL joins refuse CS05070 during planning.
+**INSERT SELECT does not spill and its source stays uncharged
 (#1828).** CTAS is the table-writing statement whose source can spool.
 
-The dialect also retains exclusions for correlated/deferred frames and lateral inputs, grouping
+The dialect also retains exclusions for non-membership correlated/deferred frames and lateral inputs, grouping
 sets, ordered/opaque aggregate state, unproved hash expressions, ordered sequence deferral,
 inferred SQL/JSON domain checks during CTAS assignment, unsupported key families and buffers
 without a handoff. Computed hash-join keys retain their existing refusal. Application-produced
@@ -280,12 +299,18 @@ binary cells remain excluded; binary columns, parameters and built-in binary res
 
 Value-identity gates conservatively exclude catalogs with reference-bearing or pseudo-type
 application/SQL function parameters, application casts or checked domains, even unused registrations.
-Window eligibility is captured at planning and cannot change after concurrent DDL. Numeric
-application functions/aggregates can remain eligible. Every spilled window group needs PARTITION BY
-and fixed key collations; OVER () retains the base path. A partition still must fit the remaining
-grant. Its first recorded refusal is CS05079 (54000), or CS05067 (53200) when plain SELECT bytes
-filled the grant first. An unsuccessful window memory/quota/floor fallback preserves that code
-and message, attaching its cause in exception data. No spilled-stage codec failure restarts evaluation.
+Window eligibility is captured at planning. Partition and order keys require fixed collations.
+Without `PARTITION BY`, one partition contains all input rows. `OVER ()` preserves encounter order
+and treats all rows as peers. With `OVER (ORDER BY ...)`, ties preserve input order. If the catalog
+contains a SQL-defined function taking only value-type parameters, only explicit partitions that
+fit can use window spilling. This restriction also applies to an unused function.
+
+At a partition admission or frame-scratch refusal, eligible windows use an indexed run of sorted
+rows. A partition that already started evaluating may restart only when its arguments, filters,
+aggregate ordering and transitions can be evaluated again safely. Unsupported cells or key families,
+insufficient workspace and records above 16,384 bytes can still refuse. An unsuccessful fallback
+preserves the first window memory error, `CS05079` (54000) or `CS05067` (53200) when plain SELECT
+bytes filled the grant first. The underlying capacity or quota refusal is attached to the exception.
 
 ### Record, workspace and quota limits
 
@@ -296,7 +321,7 @@ and message, attaching its cause in exception data. No spilled-stage codec failu
 | Sequential writer/encoding scratch | Charged when possible; at most 26,392 fixed bytes beyond the grant while producer state drains |
 | Sort record | Key + row + 16 framing bytes must fit (min(G, Int32.MaxValue) - 32,768) / 16 - 8,192; G at least 65,536 and bound at least 16 |
 | Window sort arena | Remaining grant after active reader/fixed stage state, less 32,768 B construction allowance; record bound must admit a two-way merge |
-| Window handoff scratch | At most 131,072 fixed bytes beyond the grant |
+| Window input and sort handoff scratch | At most 131,072 fixed bytes beyond the grant |
 | Set/join stage handoff scratch | At most 65,536 fixed bytes beyond the grant |
 | Nested-loop staged reader | 8,192 + L + 256 + 2D bytes charged for the buffer lifetime; each pass opens its own page and record destination |
 | Relation/group-input cache reader | Workspace W + four decoded-row allowances + 64 bytes per column on the outer ledger |
@@ -345,10 +370,9 @@ or shutdown.
 
 ## Window frame work
 
-[Window stages](language/clauses/window.md) retain full partitions under the statement memory
-grant. Eligible partitioned stages spill as described [above](#root-sort-spilling); a single
-partition larger than the remaining grant still refuses CS05079 (or the original CS05067 when
-plain bytes filled first). Safe native moving aggregates run in O(n) work using inverse
+[Window stages](language/clauses/window.md) evaluate the full partition. Indexed temporary rows
+allow an eligible partition to exceed remaining memory while preserving random access for following
+rows and peer groups. Safe native moving aggregates run in O(n) work using inverse
 transitions or MIN/MAX queues, including exclusion. Application/order-sensitive aggregates
 recompute under the shared 1,000,000-visit cap (CS05084 / 54000). Volatile or subquery inputs/FILTER
 restart evaluation when the head moves; this fallback can also hit CS05084 for native aggregates.
@@ -356,6 +380,14 @@ ANALYZE reports frame_visits, transitions, inverse_transitions and boundary_visi
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.RecursiveLifetime.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Binding/SqlBoundTableCache.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowSpill.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlMembershipVector.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlRecursiveSpool.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.MembershipRecursion.cs`.
 - **Retained outputs, windows and stage spooling** — SQL DESIGN and DIALECT at `a3daa99a0`; `SqlOutputSpool.cs`, `SqlWindowInputSpool.cs`, `SqlOperatorSpillRefusal.cs` and set/inner spill executors under the SQL project's `src/Internal/Execution/`; `SqlSetInnerSpillTests.cs` and `SqlSortSpillConformanceTests.ResultSpooling.cs`, `WindowSweeps.cs`, `Owners.cs` and `BatchIntegration.cs` in its tests (the latter three retain the SqlSortSpillConformanceTests prefix).
 
 - **Hash spilling** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/docs/DESIGN.md`, `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/DIALECT.md` and `SqlPlanExecutor.HashSpill.cs`, `SqlPlanExecutor.JoinSpill.cs`, `SqlHashJoinSpill.cs` under the SQL project's `src/Internal/Execution/` at `a3daa99a0`.

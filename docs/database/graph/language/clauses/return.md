@@ -105,7 +105,7 @@ Use NEXT to project the combined binding table.
 | `CG07016` | Possible composite wire result without negotiated graph.composite-values; before reads/writes, no SQLSTATE |
 | `CG00002` | Malformed RETURN, mixing star/items, or star without a named binding |
 | `CG00004` | Numeric text outside the signed Int64 or finite Double range |
-| `CK00001` | Unsupported scalar/statistical calls, HAVING, map projection, or RETURN after deletion |
+| `CK00001` | Unsupported scalar/statistical calls, HAVING, map projection, or immediate RETURN after deletion outside CALL |
 
 The source assigns no SQLSTATE to CG01015. Wire failures retain ExecutionFailure and a usable
 connection when rejected before output; negotiated diagnostics preserve the engine code and span.
@@ -150,6 +150,7 @@ The second statement reports CG01015. `RETURN 1 AS x, 2 AS X` succeeds with `(1,
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlQueryParserTests.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/docs/DESIGN.md`.

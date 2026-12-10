@@ -27,30 +27,29 @@ packages are retired. Wire contracts ship separately in [Blob.Protocol](../assim
 
 `Assimalign.Cohesion.Database.Blob` implements named databases, containers, and streamed objects.
 `Create` an engine with `BlobDatabaseEngine.Create`; a null `RootPath` selects memory, and a path
-selects durable files. `AddBlob((context, engine) => ...)` captures construction through the root
+selects durable files. `AddBlob(name, engine => ...)` captures construction through the root
 `IDatabaseApplicationBuilder` and returns that builder. At `Build` the callback configures
-`IBlobDatabaseEngineBuilder`, including an optional borrowed `IBlobStorageStrategy` and deferred
+`BlobDatabaseEngineBuilder`, including its storage options and deferred
 nested worker/server factories. The application owns the resulting engine and its nested components.
 The feature has no Hosting reference.
 
 See the [source-backed usage examples](examples/index.md).
 
-Successful upload disposal publishes the completed content atomically. `Flush` writes buffered chunks
+Successful upload disposal publishes the completed content atomically in autocommit. An explicit
+transaction publishes its completed uploads when it commits. `Flush` writes buffered chunks
 but does not publish the object. Failed or cancelled uploads abort. Readers retain the selected
 version until their streams close. Listings use catalog metadata and optional ordinal name prefixes.
 Empty objects, replacements, checksums, and persisted timestamps are supported.
 
-`For` explicit transactions, create a session and use the `IBlobDatabase` returned by its existing
-`Database` property. Containers obtained from that view stay bound to the session.
+For explicit transactions, create a `BlobDatabaseSession` and call `BeginTransactionAsync`.
+Containers obtained from that session stay bound to it.
 
 See the [source-backed usage examples](examples/index.md).
 
-Direct database/container operations use automatic transactions. Session operations use the active
-explicit transaction when present; otherwise they also use automatic transactions. Close each stream
-before starting another operation on the same session or committing. Disposing a session aborts its
-pending work. Blob has no statement or query language: `ExecuteAsync` rejects commands, including
-database switching and server administration. Creating and dropping logical databases remains the
-host-side engine API.
+Session and container operations use the active explicit transaction when present and an automatic
+transaction otherwise. Close each stream before starting another operation on the same session or
+committing. Disposing a session aborts its pending work. Blob exposes typed container and object
+operations. Creating and dropping logical databases remains the host-side engine API.
 
 The package also supplies `BlobDatabaseServer`, created with the engine and a
 `BlobDatabaseServerOptions.Listener` implementing `IDuplexConnectionListener`. Call `StartAsync` to bind
@@ -58,8 +57,9 @@ and accept, then `StopAsync` to drain and terminally release the listener. The c
 retains engine ownership. Startup binds each authenticated session to one database; requests
 identify only containers and objects in that database. The default authenticator trusts every
 principal; configure `Authenticator` for authenticated access. Session limits, authentication
-deadlines, idle eviction, and bounded two-phase shutdown are configurable. A non-running engine
-rejects new sessions and operations.
+deadlines, idle eviction, and bounded two-phase shutdown are configurable. An engine-wide failure
+rejects new sessions and operations for every database. A worker failure confined to one database
+refuses requests for that database.
 
 Blob.Protocol owns the Blob wire message family. `Bind` a `ProtocolChannel` to `BlobProtocol.Family` at
 the Blob endpoint. `BlobReadMessage` and `BlobWriteMessage` identify an object;
@@ -76,7 +76,7 @@ rolls back, preserving the previous object. A connection loss after commit but b
 acknowledgement leaves the caller uncertain whether publication succeeded. `Verify` properties before
 retrying when that distinction matters.
 
-Dependencies are Connections, the `Database` root, `Database.Protocol`, `Blob.Storage`, Blob.Catalog,
+Dependencies are Connections, the `Database` root, `Database.Protocol`, `Blob.Protocol`,
 `Database.Storage`, and `Database.Transactions`. The implementation targets .NET 10, Preview C#, and
 NativeAOT without reflection or Microsoft.Extensions packages. It references no concrete transport.
 Transport construction belongs to the composition root; security policy beyond the supplied
@@ -87,7 +87,7 @@ See [DESIGN.md](design.md) , the
 [storage format](storage-design.md) , and the
 [catalog format](catalog-design.md) .
 
-`BlobDatabaseEngine.CreateBuilder()` returns the same model builder for standalone composition or
+`BlobDatabaseEngine.CreateBuilder(name)` returns the same model builder for standalone composition or
 the concrete hosting builder's build-aware engine factory. This lets the consumer pass already
 resolved values and register nested components while keeping the model package dependency-free.
 

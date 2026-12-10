@@ -1,7 +1,9 @@
 # Assimalign.Cohesion.Database.Types.Text design
 
-Text is a concrete-first child root with sealed public leaves and one dependency, Database.Types.
-It has no model, storage, hosting or language dependency. No index or query consumes it yet.
+Text shares analysis between document vectors and the query readers used to search them.
+
+The assembly depends on Database.Types. Matching and ranking take one in-memory vector. Posting
+storage, index-wide scores and bindings for SQL, OQL and GQL are outside its public surface.
 
 ## Analysis and identity
 
@@ -82,16 +84,50 @@ the final sorted-layout alignment check. Duplicate positions always keep the hig
 including at position 16,383 and the 256th retained position. This deliberately differs from
 PostgreSQL's unstable sort and early cutoff, which can retain a lower terminal weight.
 
+## Query representation and limits
+
+A [query](text-query.md) retains its immutable root. The operator, plain, phrase, web and Lucene
+readers analyze each input with the supplied descriptor. The literal reader keeps exact operand
+spelling. Use the canonical reader to recover all parts of a rendered query, including optional
+scoring clauses and the distances produced by removing stop words from phrases.
+
+| Limit | What the caller observes |
+|:---|:---|
+| Operand | Up to 2,046 UTF-8 bytes per query lexeme. A raw word of 2,047 bytes is skipped by analysis, while a retained word that folds to 2,047 bytes raises `QueryTooLarge`. |
+| Operand area | Every operand starts below byte offset 1,048,575, counting its predecessors and their one-byte terminators. The final operand may extend beyond that offset. |
+| Phrase distance | Explicit input accepts 0 through 16,384. Stop-word cleanup can produce a signed 16-bit result outside that range. |
+| Nesting | Up to 4,096 nested operator levels. Consecutive ANDs or consecutive ORs count as one level in the tree. Open parentheses and pending negations are also bounded during parsing. |
+
+For example, English phrase analysis retains the gap in `cat the fox`. Plain analysis requires
+both surviving terms regardless of their distance. The default Boolean join in the Lucene subset
+is OR. A required clause with optional siblings keeps the eligibility test in the left child and
+the scoring-only expression in the right child.
+
+## Matching and ranking
+
+A weight mask or prefix restricts which lexemes match an operand. A lexeme with its positions
+stripped can satisfy even a weighted Boolean lookup. If a phrase needs positions from a stripped
+lexeme, the unknown positional result fails the phrase. An enclosing Boolean negation can
+invert that result.
+
+Call `Matches` to decide which documents qualify. `Rank` uses frequency or proximity, and can
+score a document even when the query fails. `RankCoverDensity` uses spans of positioned hits and
+omits stripped lexemes. Both return a `float`, add matching optional groups before normalization
+and accept the same D, C, B, A weight order. See [normalization flags](text-rank-normalization.md)
+for document-length and extent adjustments.
+
 ## Conditions and notices
 
 TextException.Code uses [TextErrorCode](text-error-code.md), separately registered under
 [Text analysis conditions](../../../../database/error-codes.md#text-analysis-conditions).
-No model diagnostic translation exists yet. Standard argument guards handle nulls, nonpositive
-positions and invalid weights. Text is synchronous and owns no background process or EventSource.
+A query failure with an input location also supplies a zero-based UTF-16 offset. Standard argument
+guards handle nulls, nonpositive positions and invalid weights. Text is synchronous and owns no
+background process or EventSource.
 
-The Snowball BSD-3 notice is retained in source headers and `docs/SNOWBALL_LICENSE.txt`.
-It ships at `licenses/Database.Types.Text/SNOWBALL_LICENSE.txt` in Text's NuGet package,
-both App.Database framework packs, and Sdk.Database, which bundles the assembly under Tasks/.
+The English stemmer follows Snowball. Query parsing, rendering, matching, ranking and operand
+sorting adapt PostgreSQL REL_17_11 algorithms. The Text package, both App.Database framework
+packs and Sdk.Database carry `SNOWBALL_LICENSE.txt` and `POSTGRESQL_LICENSE.txt` together under
+`licenses/Database.Types.Text/`. The PostgreSQL file includes the sort template's BSD notice.
 The generated Unicode table header cites Unicode License v3 in `docs/UNICODE_LICENSE.txt`;
 that notice is currently not packed, following Types' precedent.
 
@@ -99,4 +135,17 @@ that notice is currently not packed, following Types' precedent.
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/docs/DESIGN.md`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/TextAnalyzer.cs`.
-- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/tests/TextUnicodeTests.cs`, `TextVectorTests.cs` and `Porter2StemmerTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/tests/TextUnicodeTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/tests/TextVectorTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/tests/Porter2StemmerTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/TextQuery.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/TextQueryParser.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/TextQueryMatcher.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/TextRanking.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/TextRankOperandSort.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/docs/POSTGRESQL_LICENSE.txt`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/docs/SNOWBALL_LICENSE.txt`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Assimalign.Cohesion.Database.Types.Text.csproj`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Refs/src/Assimalign.Cohesion.Database.Refs.csproj`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Runtime/src/Assimalign.Cohesion.Database.Runtime.csproj`.
+- `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Tasks/src/Assimalign.Cohesion.Sdk.Database.Tasks.csproj`.

@@ -1,5 +1,9 @@
 # Assimalign.Cohesion.Database.Graph.Language
 
+This package parses the executable Cohesion subset of ISO/IEC 39075 GQL into an AST.
+
+> **Status:** Partial. CALL accepts returning and unit bodies. Named procedures remain unsupported.
+
 - **[GqlSetStage](gql-set-stage.md)** — Ordered graph update AST.
 - **[GqlRemoveStage](gql-remove-stage.md)** — Ordered graph update AST.
 - **[GqlSetItem](gql-set-item.md)** — Ordered graph update AST.
@@ -9,10 +13,6 @@
 - **[GqlSetLabelsItem](gql-set-labels-item.md)** — Ordered graph update AST.
 - **[GqlRemovePropertyItem](gql-remove-property-item.md)** — Ordered graph update AST.
 - **[GqlRemoveLabelsItem](gql-remove-labels-item.md)** — Ordered graph update AST.
-
-This package parses the executable Cohesion subset of ISO/IEC 39075 GQL into an AST.
-
-> **Status:** Partial.
 
 ## Current graph types
 
@@ -49,7 +49,7 @@ This package parses the executable Cohesion subset of ISO/IEC 39075 GQL into an 
 - **[GqlLetStage](gql-let-stage.md)** — Sequential value bindings.
 - **[GqlFilterStage](gql-filter-stage.md)** — TRUE-only stage filtering.
 - **[GqlForStage](gql-for-stage.md)** — FOR/UNWIND expansion and entity kinds.
-- **[GqlCallStage](gql-call-stage.md)** — Inline read-only CALL body, imports and optional behavior.
+- **[GqlCallStage](gql-call-stage.md)** — Inline returning or unit CALL body, imports and optional behavior.
 - **[GqlInsertStage](gql-insert-stage.md)** — Per-row INSERT/CREATE patterns.
 - **[GqlMergeStage](gql-merge-stage.md)** — Whole-pattern match/create and ordered SET branches.
 - **[GqlDeleteStage](gql-delete-stage.md)** — Bound deletion and scope removal.
@@ -131,5 +131,7 @@ diagnostic codes, and the conformance corpus's relationship to ISO GQL.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlStage.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/Assimalign.Cohesion.Database.Graph.Language.csproj`.

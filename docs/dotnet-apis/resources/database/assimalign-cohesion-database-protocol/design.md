@@ -149,6 +149,11 @@ not fault it, preserving the session's ability to attempt its soft-stop terminal
 scopes pooled storage to a synchronous callback:
 
 ```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Assimalign.Cohesion.Database.Protocol;
+
 // ProtocolFrameReader
 protected ProtocolFrameReader(bool supportsBorrowedPayloads = false);
 public bool SupportsBorrowedPayloads { get; }

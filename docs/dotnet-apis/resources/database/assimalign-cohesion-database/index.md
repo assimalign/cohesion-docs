@@ -1,5 +1,7 @@
 # Assimalign.Cohesion.Database — Overview
 
+The shared Database contracts define engine, session, transaction and application lifecycles.
+
 See the [runtime error-code scheme](../../../../database/error-codes.md) for prefixes, categories and the per-model registry.
 
 The contract root of the Cohesion Data Platform: the model-agnostic abstract bases every engine
@@ -9,11 +11,11 @@ context), and `DatabaseTransaction` (explicit ACID scope) — plus the server ba
 (`DatabaseServer`, `DatabaseServerSession`; servers are per-model, each implemented inside its
 model package) and the engine worker base (`DatabaseEngineWorker`), the application seam
 (`IDatabaseApplication`, `IDatabaseApplicationContext`, `IDatabaseApplicationBuilder`, three of
-the area's five kept interfaces), object ownership (`DatabaseObjectOwner`,
+the area's four public interfaces), object ownership (`DatabaseObjectOwner`,
 `DatabaseObjectLockedException`), the area's exception
 root (`DatabaseException`, `DatabaseNotFoundException`, `DatabaseParseException`), and shared value
 objects (`DatabaseName`, `EngineState`, `EngineModel`). The root is also the area's **rollup**: it
-references every child root (Types, Language, Storage, Transactions, Execution, Indexing,
+references every child root (Types, Types.Text, Language, Storage, Transactions, Execution, Indexing,
 Protocol, Security), so one reference to the root delivers the whole base surface — including
 child-owned vocabulary the contracts speak (`TransactionId` and `TransactionState` from
 `Database.Transactions`, `ProtocolVersion` from `Database.Protocol`).
@@ -123,7 +125,7 @@ metadata for failed stored opens, retained until success, drop, absence or dispo
 
 ## Dependencies
 
-`Core`, the nine child roots the root rolls up (`Database.Types.Text`, `Database.Execution`, `Database.Indexing`,
+`Core`, `Connections`, the nine child roots the root rolls up (`Database.Types.Text`, `Database.Execution`, `Database.Indexing`,
 `Database.Language`, `Database.Protocol`, `Database.Security`, `Database.Storage`,
 `Database.Transactions`, `Database.Types` — child roots never reference the root), and the
 existing private `Web` implementation reference (excluded from the package dependency list). The

@@ -33,8 +33,8 @@ second model engine on the shared database kernel, and deliberately the kernel-g
 
 ## Purpose
 
-Implements the area root's `IDatabaseEngine` /`IDatabase`/`IDatabaseSession` contracts for the
-key-value model by composing the shared kernel — storage (pages/WAL/recovery), transactions (MVCC
+The key-value engine, database and session derive from `DatabaseEngine`, `DatabaseInstance` and
+`DatabaseSession`. They compose the shared kernel — storage (pages/WAL/recovery), transactions (MVCC
 snapshots, lock manager), indexing (B+Tree) — never re-implementing it. Keys and values are opaque
 byte sequences; keys order by unsigned lexicographic byte comparison.
 
@@ -43,7 +43,7 @@ byte sequences; keys order by unsigned lexicographic byte comparison.
 - **`KeyValueDatabaseEngine` + `KeyValueDatabaseEngineOptions`** — the data machine:
   create → use → dispose, engine-owned background workers, two file sets per
   database (`<name>` + `<name>.catalog`).
-- **`IKeyValueDatabase`** — the typed model surface (get/put/delete/exists/scan with
+- **`KeyValueDatabase`** — the typed model surface (get/put/delete/exists/scan with
   etag-conditional writes).
 - **Sessions address exactly one** — database (A5). All five typed operations reject
   sessions from another database; text and typed requests execute only against

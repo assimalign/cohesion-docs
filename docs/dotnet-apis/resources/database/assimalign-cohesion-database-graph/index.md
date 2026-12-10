@@ -2,7 +2,7 @@
 
 `Assimalign.Cohesion.Database.Graph` is the embedded property-graph engine.
 
-> **Status:** Partial.
+> **Status:** Partial. Inline CALL supports writes. Named procedures remain unsupported.
 
 Assembly: `Assimalign.Cohesion.Database.Graph.dll`. NuGet package: `Assimalign.Cohesion.Database.Graph`.
 
@@ -145,5 +145,6 @@ resolved values and register nested components while keeping the model package d
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Assimalign.Cohesion.Database.Graph.csproj`.

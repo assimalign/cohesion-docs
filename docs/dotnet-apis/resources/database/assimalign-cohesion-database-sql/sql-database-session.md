@@ -41,13 +41,22 @@ See [execution and transactions](design.md#sql-transaction-control-and-the-b7-se
 
 ## Spilled results
 
-Dispose every ExecuteAsync result even after enumeration completes or is canceled. Eligible
-SELECT outputs return lazy, rewindable results that survive later statements. The session holds
-at most eight returned spilled client results; a ninth refuses CS05067. Internal caches,
-scalar/EXISTS bodies, CTAS sources and operator stage runs take no slot and close with the
-statement. Canceling one reader ends only its cursor; session close
-disposes every owned result. A client's exchange cancellation aborts its transport. See
-[spill limits and ownership](../../../../database/sql/performance.md#root-sort-spilling).
+Dispose a `DatabaseResultSet` returned by `ExecuteAsync` after use, including after enumeration
+completes or is canceled. A spilled SELECT result can be read again after later statements. The
+session allows eight live returned spill results. A ninth raises `CS05067`. Canceling one
+reader closes its cursor. Closing the session disposes its owned results.
+
+Internal runs use no returned-result slot. An independent membership index can serve the whole
+statement. A correlated index belongs to one outer row. Recursive working rows, shared results
+and the `UNION` duplicate index stay available to the recursive query's consumers. Window
+partition runs serve their stage. Completion, error, cancellation or session closure releases
+the corresponding temporary resources.
+
+`EXPLAIN ANALYZE` executes and drains the SELECT under the captured function catalog's spill
+eligibility. A child membership query or `RecursiveUnion` that writes to temporary storage
+reports its own spill metrics. An indexed window partition can report a spill on `WindowAgg`
+even when the final projection fits. See [EXPLAIN](../../../../database/sql/language/statements/explain.md)
+and [spill limits and ownership](../../../../database/sql/performance.md#root-sort-spilling).
 
 ## Example
 
@@ -63,6 +72,7 @@ This execution-diagnostic case adapts SqlExecutionDiagnosticConformanceTests:
 
 ```csharp
 using System;
+
 using Assimalign.Cohesion.Database;
 using Assimalign.Cohesion.Database.Sql;
 
@@ -83,6 +93,10 @@ await session.ExecuteAsync("INSERT INTO required_value VALUES (1)"); // succeeds
 This is the unique-key wait case from SqlTimeoutConformanceTests, without test helpers:
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Sql;
+
 await using var engine = SqlDatabaseEngine.Create("timeouts", new SqlDatabaseEngineOptions());
 var database = await engine.CreateDatabaseAsync("db");
 await using var holder = await database.CreateSessionAsync();
@@ -117,8 +131,11 @@ CS04006 before writes.
 Adapted from `SqlTruncateTests.ExecuteAsync_PinnedSnapshot_ShouldRetainRowsViewsAndStorageUntilItEnds`:
 
 ```csharp
-using Assimalign.Cohesion.Database.Sql;
+using System;
+using System.Threading;
+
 using Assimalign.Cohesion.Database.Execution;
+using Assimalign.Cohesion.Database.Sql;
 
 await using var engine = SqlDatabaseEngine.Create("truncate", new());
 var database = await engine.CreateDatabaseAsync("db");
@@ -156,6 +173,8 @@ preserving its id and BEGIN snapshot; Snapshot acquisition at BEGIN differs from
 Adapted from SqlIsolationSyntaxTests, with an open session:
 
 ```csharp
+using System;
+
 await session.ExecuteAsync("BEGIN ISOLATION LEVEL READ COMMITTED");
 var transaction = session.CurrentTransaction!;
 Console.WriteLine(transaction.IsolationLevel); // ReadCommitted
@@ -199,14 +218,18 @@ after cleanup; partial output can remain. The session releases admission, snapsh
 on every exit. Disposal cancels and waits for the export; destinations must honor cancellation
 and must not reenter the session from write callbacks.
 
-Adapted from engine SqlCopyToTests:
+With an open SQL session, export a row into memory.
 
 ```csharp
+using System;
+using System.IO;
+using System.Text;
+
 await session.ExecuteAsync("CREATE TABLE export_rows(id INT, label TEXT)");
 await session.ExecuteAsync("INSERT INTO export_rows VALUES(1, 'a,b')");
 using var output = new MemoryStream();
 long rows = await session.CopyToAsync(
-    "COPY export_rows TO STDOUT (FORMAT csv, HEADER)", output, cancellationToken);
+    "COPY export_rows TO STDOUT (FORMAT csv, HEADER)", output);
 Console.WriteLine(rows); // 1
 Console.Write(Encoding.UTF8.GetString(output.ToArray())); // id,label\n1,"a,b"\n
 ```
@@ -217,6 +240,12 @@ Console.Write(Encoding.UTF8.GetString(output.ToArray())); // id,label\n1,"a,b"\n
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlSpillLifetime.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlRecursiveSpool.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Planning/SqlPlanner.Describe.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.WindowLifetime.cs`.
 - **COPY** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/SqlDatabaseSession.Copy.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlCopyToTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/SqlDatabaseSession.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlTimeoutConformanceTests.cs`.

@@ -1,6 +1,6 @@
 # OVER and WINDOW
 
-OVER evaluates a window function over partitions of the current query's rows. WINDOW names reusable specifications.
+A window specification groups and orders rows for a window function and can be named with `WINDOW`.
 
 ## Syntax
 
@@ -152,10 +152,12 @@ fill the grant first, refusal uses CS05067 (53200). Plain SELECT caches retain t
 reservations, including independent caches first created in a window. In DML and recursion,
 pre-existing subquery vectors and CTE/relation rows are admitted to the window owner; failed
 admission can use CS05067. Window buffers outside its ledger also charge. Success, failure
-and cancellation release reservations. Eligible partitioned stages now spill at the prior refusal
-boundary, computing one charged partition at a time and restoring input ordinal order between
-groups. A single partition exceeding the grant retains CS05079, or the original CS05067 when
-plain SELECT bytes filled first. OVER () and excluded owners retain the base path.
+and cancellation release reservations. With temporary space, an eligible stage can use indexed
+rows when a single partition or its frame scratch exceeds the remaining grant. `OVER ()` treats
+all input as one peer group in encounter order. `OVER (ORDER BY ...)` uses one partition and
+breaks ordering ties by input ordinal. A catalog with a SQL-defined function taking only value-type
+parameters can spill explicit partitions that fit, even if that function is unused. Larger
+partitions and unpartitioned windows in such a catalog keep their original memory limits.
 See [window eligibility and exact limits](../../performance.md#remaining-refusals).
 
 Without spill, the source's full-output fixture admits 138,961 rows for ROW_NUMBER plus RANK over the three-INT
@@ -269,6 +271,9 @@ Returns (1,30,10), (2,30,20), (3,30,60), (4,70,70).
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowSpill.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.WindowUnpartitioned.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlWindowRangeGroupsTests.cs`, `SqlWindowMovingTests.cs`, `SqlWindowRetainedMemoryTests.cs` and `SqlWindowReviewRegressionTests.cs`.
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlWindowExecutionTests.cs`.

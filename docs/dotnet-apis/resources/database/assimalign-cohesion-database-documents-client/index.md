@@ -21,7 +21,7 @@ non-null, read-only Diagnostics. Catch this client exception for remote failures
 - **[Examples](examples/index.md)** — Source-backed end-to-end usage.
 - **[DocumentClient](document-client.md)** — Create a pool and rent authenticated connections.
 - **[DocumentClientOptions](document-client-options.md)** — Settings and transport factory.
-- **[DocumentConnection](document-connection.md)** — OQL, CRUD and collection operations.
+- **[DocumentConnection](document-connection.md)** — OQL queries, MERGE, CRUD and collection operations.
 - **[DocumentResultSet](document-result-set.md)** — Materialized rows and whole JSON documents.
 - **[DocumentRow](document-row.md)** — Typed/name access and MISSING support.
 - **[DocumentColumn](document-column.md)** — Projection metadata.
@@ -40,3 +40,5 @@ SQL++ MISSING versus NULL; nested objects and arrays are owned JsonElement value
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/docs/DESIGN.md`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentClientWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentMergeWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentWindowWireTests.cs`.

@@ -33,14 +33,21 @@ names with CG01015 before output, including collisions between aliases and impli
 standalone/computed RETURN and DISTINCT use this same container; retained values keep their runtime
 types. This adds no result frame or public member.
 
-AffectedCount is -1 for a read-only statement and the mutation count for writes, including writes
-with RETURN. It counts created entities plus distinct changed pre-existing entities; a created-then-
-updated entity counts once. Pure no-ops and OPTIONAL NULL update targets count zero. Count remains
-the number of returned rows. ResultComplete carries AffectedCount without a framing change.
+`Count` counts returned rows. `AffectedCount` is −1 for a read-only statement. For a write it
+includes creations, deletions and distinct surviving updates to pre-existing entities. In a
+writing CALL, updates are counted separately for each invocation. An entity created and then
+updated within the same invocation counts once. For example, merging keys
+`2, 1, 2` into an empty graph and incrementing a property on the repeated key reports an
+affected count of three across the invocations. Two nodes exist. A no-op update contributes zero.
+A terminal unit CALL can report a positive affected count with no result rows or columns.
+ResultComplete carries AffectedCount without a framing change.
 
 ## Example
 
 ```csharp
+using System;
+using System.Linq;
+
 var result = await connection.QueryAsync("MATCH (n:Absent) RETURN n.name");
 Console.WriteLine(result.Count); // 0 when the label is absent
 Console.WriteLine(result.Diagnostics.Any(d => d.Code == "CG01010")); // True with diagnostics negotiated
@@ -54,6 +61,9 @@ result. Their first occurrence is located when the AST has a span. See
 On a fresh database connection with diagnostics negotiated, following GraphWireDiagnosticTests:
 
 ```csharp
+using System;
+using System.Linq;
+
 await connection.ExecuteAsync("INSERT (:Keep {name:'k'})");
 var missing = await connection.QueryAsync("MATCH (n:Keep) RETURN n.never_seen");
 Console.WriteLine(missing.Count);                     // 1
@@ -62,6 +72,9 @@ Console.WriteLine(missing.Diagnostics.Single().Code); // CG01023
 ```
 
 ```csharp
+using System;
+using System.Collections.Generic;
+
 await connection.ExecuteAsync("INSERT (:P {x:1}), (:P {x:1})");
 var updated = await connection.QueryAsync("MATCH (a:P) SET a.x=$value RETURN a.x",
     new Dictionary<string, object?> { ["value"] = 3 });
@@ -79,3 +92,6 @@ This follows GraphUpdateWireTests; update failures retain the ready connection.
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/src/GraphResultSet.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphWireDiagnosticTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphCallEffects.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphPlanExecutor.Call.cs`.

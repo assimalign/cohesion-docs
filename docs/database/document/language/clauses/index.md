@@ -11,7 +11,7 @@ OQL SELECT clauses bind sources, filter documents, form groups, and order the re
 - **Document filter** — [WHERE](where.md) retains documents whose predicate is true.
 - **Grouping** — [GROUP BY and GROUP AS](group-by.md) form groups, name keys and retain input binding wrappers.
 - **Group filter** — [HAVING](having.md) filters grouped results.
-- **Windows** — [OVER and WINDOW](../statements/select.md#windows) compute eight ranking/navigation functions.
+- **Windows** — [OVER and WINDOW](../statements/select.md#windows) apply ranking, navigation, value functions and aggregates over partitions and frames.
 - **Ordering** — [ORDER BY](order-by.md) sorts by expressions or explicit output aliases.
 
 - **Paging** — [LIMIT and OFFSET](limit-offset.md) slice the ordered result; either may come first.
@@ -35,3 +35,5 @@ It projects stored post-images, or DELETE pre-images, with the affected count.
 ## Sources
 
 - **Clause grammar** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Select.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.

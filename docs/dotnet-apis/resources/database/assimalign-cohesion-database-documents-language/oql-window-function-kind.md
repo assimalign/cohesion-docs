@@ -1,6 +1,6 @@
 # OqlWindowFunctionKind
 
-The executable ranking and navigation function identity exposed by OqlFunction.WindowKind.
+Identifies the window-only function exposed by OqlFunction.WindowKind.
 
 Namespace: `Assimalign.Cohesion.Database.Documents.Language`.
 
@@ -9,7 +9,8 @@ Namespace: `Assimalign.Cohesion.Database.Documents.Language`.
 ```csharp
 public enum OqlWindowFunctionKind
 {
-    None, RowNumber, Rank, DenseRank, PercentRank, CumeDist, Ntile, Lag, Lead
+    None, RowNumber, Rank, DenseRank, PercentRank, CumeDist, Ntile, Lag, Lead,
+    FirstValue, LastValue, NthValue, RatioToReport
 }
 ```
 
@@ -26,13 +27,20 @@ public enum OqlWindowFunctionKind
 | Ntile (6) | NTILE: one-based Int64 balanced bucket number |
 | Lag (7) | LAG: preceding row's JSON value |
 | Lead (8) | LEAD: following row's JSON value |
+| FirstValue (9) | FIRST_VALUE: first eligible frame member |
+| LastValue (10) | LAST_VALUE: last eligible frame member |
+| NthValue (11) | NTH_VALUE: indexed eligible frame member |
+| RatioToReport (12) | RATIO_TO_REPORT: current numeric value divided by the numeric frame sum |
 
-These eight require OVER. Deferred FIRST_VALUE, LAST_VALUE, NTH_VALUE and RATIO_TO_REPORT have
-no executable enum member. See [functions and defaults](../../../../database/document/language/statements/select.md#windows).
+All twelve window-only functions require OVER. See [functions and defaults](../../../../database/document/language/statements/select.md#windows).
 
 ## Example
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 Console.WriteLine(OqlFunctions.Find("rank")!.WindowKind); // Rank
 Console.WriteLine(OqlFunctions.Find("lower")!.WindowKind); // None
 ```
@@ -44,3 +52,5 @@ Console.WriteLine(OqlFunctions.Find("lower")!.WindowKind); // None
 ## Sources
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlWindowFunctionKind.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlFunction.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlFunctions.cs`.

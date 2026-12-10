@@ -1,5 +1,7 @@
 # GraphPathsQueryRequest
 
+Requests a single path, node or relationship projection from a read-only graph query.
+
 Namespace: `Assimalign.Cohesion.Database.Graph`.
 
 ## Signature
@@ -28,6 +30,10 @@ clauses fails with CG05001 during planning; it must be bound or constrained by a
 For example, `MATCH (a:Person) OPTIONAL MATCH (a)-[:KNOWS]->(b) RETURN a` permits a path
 request, while the same request returning `b` is refused even if every person has a match.
 
+The read-only check follows nested CALL bodies. A CALL that writes fails with `CG05001`
+before any rows or graph changes, even when a final RETURN names only one bound entity.
+A read-only CALL may export that entity for a path projection.
+
 Null statements throw ArgumentNullException. FromGql rejects blank text with ArgumentException,
 parser errors with DatabaseParseException carrying complete diagnostics, and exhausted parsing stack
 with DatabaseException CG05008 (SQLSTATE 54001). A graph session accepts both leaves via
@@ -42,6 +48,10 @@ path payloads are unchanged. Unused values remain ignored by engine planning.
 ## Example
 
 ```csharp
+using System.Collections.Generic;
+using System.Threading;
+using Assimalign.Cohesion.Database.Graph;
+
 var request = GraphPathsQueryRequest.FromGql(
     "MATCH (n:P {name:$name}) RETURN n",
     new Dictionary<string, object?> { ["name"] = "Ada" });
@@ -71,3 +81,5 @@ Null limits throw ArgumentNullException. Limits is inherited from GraphRequest. 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/GraphPathsQueryRequest.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphParameterTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphReturnTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.

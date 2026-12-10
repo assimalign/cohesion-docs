@@ -59,7 +59,7 @@ and `ValidateOnBuild = true`. This selects the interpreted resolver on JIT and N
 permits closed factories and instances only, rejects implementation-type/open-generic activation,
 and reserves `IHostEnvironment`, `IConfiguration`, and `ILoggerFactory` for its own borrowed pieces. Model
 construction uses explicit assignments rather than reflection-based binding. Engine factories must
-not return provider-owned services; lifecycle forwarding factories have the disposal caveat below.
+not return provider-owned services. The provider disposes forwarded lifecycle services once.
 
 Root engine factories observe preceding engine registrations, not later ones. Every factory is
 named: names are reserved at Add and products must match them ordinally. Duplicate names fail before
@@ -78,53 +78,51 @@ conflicting engine names fail registration.
 | Input | Disposal owner |
 | --- | --- |
 | `AddEngine(instance)` | Caller |
-| Root or hosting `AddEngine(name, factory)` / model Add verb | Application after Build; builder on failed Build |
+| Root or hosting `AddEngine(name, factory)` / model Add verb | Provider, including cleanup on failed Build |
 | Model builder worker/server factory | Engine |
 | `AddService(instance)` | Caller |
-| `AddService(factory)` | `Application` if disposable |
-| Container `IHostService` factory | Application if disposable, before engines |
+| `AddService(factory)` | Provider if disposable, before engines |
+| Container `IHostService` factory | Provider if disposable, before engines |
 | Other provider-created service | Provider |
 | Provider instance registration | Caller |
 | Configuration and default configuration file system | `Application` |
 | Logger factory and service provider | Application |
 
 A factory transfers a fresh product, and cleans up partial allocations if it throws before
-returning. Detectable borrowed/owned aliases are rejected before re-enrollment. Fresh invalid
-products are enrolled before validation so rollback disposes them. `Build` compensation attempts owned
-services, engines (including their servers), provider, logger factory, configuration, and file system in reverse
-dependency order. Synchronous `Build` bridges asynchronous cleanup on a worker without capturing the
-caller's synchronization context. Original construction exceptions are preserved; cleanup failures
+returning. Detectable borrowed/owned aliases are rejected before re-enrollment. If validation
+rejects a fresh engine, the builder disposes it before its factory returns. `Build` compensation disposes the
+provider, logger factory, configuration, and file system in reverse dependency order. The provider
+disposes owned services and engines, including their servers. Synchronous `Build` bridges asynchronous
+cleanup on a worker without capturing the caller's synchronization context. Original construction exceptions are preserved; cleanup failures
 produce an aggregate with the original first. Files created by a factory are never silently deleted.
 
 ## Runtime lifetime
 
 Lifecycle services come from `AddService` and from `IHostService` registrations on `builder.Services`.
-After freezing the engine/server registry and creating every `AddService` product, Build reads the
-unkeyed `IHostService` descriptors from `Services.Container` in registration order. It borrows
-instance products and invokes each factory once, directly, with the built provider. It never
-resolves `IEnumerable<IHostService>` from the provider. Keyed registrations are not lifecycle
-services and are ignored. Start order is:
+After freezing the engine/server registry, Build resolves all unkeyed `IHostService` registrations
+once through the provider. It borrows instance products. Keyed registrations are not lifecycle
+services and are ignored. Services start in this order.
 
-1. **AddService registrations**, in registration order.
-2. **Container IHostService registrations**, in registration order.
+1. **Application services**, in combined registration order across `AddService` and `builder.Services`.
+2. **The optional health listener**.
 3. **The optional reopen service**.
 4. **Servers**, in engine/attachment order.
 
 All lifecycle `StartingAsync` callbacks complete before any service starts. A managed instance
 publishes and restores here, after Build has opened, recovered, and provisioned the engines.
 Its platform client opens during service start, before servers listen. Shutdown reverses the
-complete order: servers drain while the control plane stays open, then reopen/container services
-stop before `AddService` services.
+complete order. Servers drain while the control plane stays open, then the reopen service and
+health listener stop before application services.
 
 Container lifecycle registrations must be singletons. Scoped and transient registrations fail
 Build with `Lifecycle service registration '{0}' must be a singleton.`, with `{0}` replaced by the
 descriptor. Implementation-type registrations remain refused. A null lifecycle factory product
 fails with `A service factory returned null.`
 
-The application owns container lifecycle factory products alongside `AddService` factory products.
-After stop, it disposes the reopen service, container services in reverse registration order,
-`AddService` services in reverse order, engines, then infrastructure (provider, logger factory,
-configuration, content root). Supplied instances remain borrowed and are never disposed by the
+The provider owns container lifecycle factory products alongside `AddService` factory products.
+After stop, the application disposes the provider, logger factory, configuration, and content root.
+The provider disposes owned services and engines in reverse creation order.
+Supplied instances remain borrowed and are never disposed by the
 application. Registering one object through both `AddService` and the container, through multiple
 container registrations, or as a server and a container service fails Build with
 `A lifecycle service was registered more than once.` A throwing factory triggers Build
@@ -133,8 +131,8 @@ disposal also continues past disposer failures in reverse creation order, propag
 unchanged or aggregating several. Outer cleanup continues with the remaining infrastructure. See
 [container service tests](examples/database-container-service-tests.md).
 
-A forwarding lifecycle factory (`sp => sp.GetRequiredService<X>()`) hands the application an object
-the provider also owns, so both dispose it. Its `Dispose` must be idempotent. Use
+A forwarding lifecycle factory (`sp => sp.GetRequiredService<X>()`) returns a provider-owned object.
+The provider disposes that object once. Use
 `AddService(instance)` or an instance registration when ownership must stay with the caller.
 
 Provisioning belongs to each model's engine build. It opens or creates the databases declared on

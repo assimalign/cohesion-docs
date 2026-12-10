@@ -462,8 +462,9 @@ and [DELETE](../../../../database/sql/language/statements/delete.md#using-source
 [WITH RECURSIVE](../../../../database/sql/language/clauses/with.md) binds all list names in dependency order. The non-recursive
 term fixes output width, types, modifiers, domains and collations; use the cast or COLLATE hint
 to preserve that contract. Recursive UNION ALL/DISTINCT fixpoints execute on demand through shared
-readers. Single-pass scans reclaim consumed history; retained rows, DISTINCT state and consumer
-scratch share StatementMemoryBudget. All definitions bind, but unused definitions do not execute.
+readers. Eligible working rows, shared results and `UNION` duplicate state can spill under
+memory pressure. Other consumer scratch must fit the statement grant. A blocking query over the
+recursive result applies its own `LIMIT` and `OFFSET` expressions. Unused definitions only bind.
 Mutual recursion, recursive UNION ORDER BY/LIMIT/FETCH/OFFSET, SELECT locking tails and WITH
 RECURSIVE ... MERGE remain CK00001. Plain WITH ... MERGE executes. No format changes apply.
 
@@ -480,7 +481,7 @@ RECURSIVE ... MERGE remain CK00001. Plain WITH ... MERGE executes. No format cha
 | CS02065 | Anchor, recursive output or declared column-list width mismatch | 42601 |
 | CS02066 | UNION changes the anchor type, domain or modifiers; cast hint | 42804 |
 | CS02067 | UNION changes or conflicts with anchor collation; COLLATE hint | 42P21 |
-| CS05067 | Retained recursive tables, buffers, DISTINCT state or consumer scratch exceed statement memory | 53200 |
+| CS05067 | Recursive memory admission fails for ineligible state, a row that cannot be spooled or scratch that must fit the grant | 53200 |
 | CS05090 | Internal invariant: a CTE opens more readers than its plan counted | XX000 |
 
 ## Sequence language surface
@@ -575,9 +576,9 @@ count before FILTER/arguments across functions, partitions and stages, including
 Equal cached frames spend none. ANALYZE reports frame_visits, transitions, inverse_transitions
 and boundary_visits. CS05079 covers window grant exhaustion with no plain SELECT bytes live;
 when plain bytes fill the grant first it uses CS05067 (53200). DML/recursive cache admission to
-the window owner can also use CS05067. Eligible partitioned stages spill; a single partition
-above the remaining grant still refuses with the original code. See the linked memory section for
-eligibility and no-spill fixture limits.
+the window owner can also use CS05067. Eligible windows can spill even when one partition exceeds
+the remaining grant, including a window without `PARTITION BY`. When a spill cannot satisfy the
+original memory refusal, the caller receives that refusal. See the [window spill limits](../../../../database/sql/performance.md#remaining-refusals).
 
 ## SQL transaction isolation
 
@@ -601,6 +602,9 @@ scope, or whole rollback. These CK codes have no SQLSTATE.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/DIALECT.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveTables.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlRecursiveBlockingLimitTests.cs`.
 - **JSON and named controls** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/tests/SqlJsonParserTests.cs` and `SavepointConformanceTests.cs` in the same directory.
 - **Batch 14 grammar** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/tests/SqlIsolationParserTests.cs`; recursive execution follows `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlRecursiveFixpointTests.cs`.
 

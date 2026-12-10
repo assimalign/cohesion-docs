@@ -24,6 +24,9 @@ diagnostics (CG00010). allowCustomFunctions: true admits ordinary named calls fo
 binding; it neither registers nor invokes a function. Reserved unsupported calls remain CK00001.
 GraphQueryRequest.FromGql enables custom call admission automatically.
 
+Inside CALL, the parser accepts an immediate RETURN after DELETE. A nonempty body ending in WITH,
+or a read-only body missing a final RETURN, reports CG00002 at the final clause.
+
 Parsed outer modes use GqlPathPattern.Mode; omitted mode is null/implicit Trail. BEGIN
 [TRANSACTION] maps to GqlTransactionCommand.Start. Unsupported BEGIN/START options report
 CG00002. GQL enables the shared RecognizeLeftArrow option for incoming arrows.
@@ -33,6 +36,9 @@ CG00009 translates to CG05008 at the engine boundary. See [diagnostics](../../..
 ## Example
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var parser = new GqlQueryParser(allowCustomFunctions: true);
 var statement = (GqlQueryStatement)parser.Parse("RETURN developer_echo(42)");
 Console.WriteLine(statement.Diagnostics.Count); // 0; engine binding still required
@@ -44,6 +50,7 @@ Console.WriteLine(statement.Diagnostics.Count); // 0; engine binding still requi
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlNamedFunctionParserTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlTransactionStatementTests.cs`.

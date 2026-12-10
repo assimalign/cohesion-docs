@@ -11,8 +11,7 @@ never here.
 
 ## Why-this-not-that decisions
 
-- **`IDatabaseAuthenticator` lives here, not with the server runtime
-  (`Database.Hosting`).** The server
+- **`DatabaseAuthenticator` lives in the security contract project.** The server
   *drives* the handshake, but who-is-this is a security question that embedded
   hosts, replication peers, and future admin surfaces also need to answer. Homing
   the seam in the security contract project lets implementations ship without a
@@ -31,9 +30,8 @@ never here.
   a silent server default — keeps the decision visible at the composition site.
   The server still defaults to it when options leave the authenticator unset;
   that default is documented as the MVP posture on the option itself.
-- **Authentication and authorization are separate seams.** `IAuthorizationService`
-  (principal/resource/action) is evaluated per operation; the authenticator runs
-  once per session. Collapsing them invites session-scoped caching bugs.
+- **The authenticator runs during the session handshake.** The security assembly provides
+  no per-operation authorization service.
 
 ## Error model
 

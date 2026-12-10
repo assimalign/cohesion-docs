@@ -1,6 +1,6 @@
 # RETURNING
 
-Returns one projected row per document affected by INSERT, UPSERT, UPDATE or DELETE.
+Returns one projected row per document affected by INSERT, UPSERT, UPDATE, DELETE or MERGE.
 
 ## Syntax
 
@@ -11,7 +11,7 @@ RETURNING VALUE expression
 ```
 
 Append the clause after VALUES or the final SELECT source on INSERT/UPSERT, or after the optional
-WHERE on UPDATE/DELETE. A lone `RETURNING *` returns the complete image with its stored UTF-8
+WHERE on UPDATE/DELETE, or after the last action on MERGE. A lone `RETURNING *` returns the complete image with its stored UTF-8
 bytes. RAW and VALUE are synonyms for one unwrapped expression, without alias or star.
 
 ## Remarks
@@ -21,9 +21,10 @@ bytes. RAW and VALUE are synonyms for one unwrapped expression, without alias or
 | INSERT / UPSERT | Stored post-image and newly allocated durable version | VALUES order or final SELECT source order |
 | UPDATE | Stored post-image and new version | Ordinal document-ID order |
 | DELETE | Pre-image and old version | Ordinal document-ID order |
+| [MERGE](../statements/merge.md) | UPDATE/INSERT post-image and new version or DELETE pre-image and original version | Selected source order |
 
 The target alias, or collection name without an alias, binds the image. META().id and
-META(binding).version address that image's metadata. INSERT/UPSERT SELECT source bindings do
+META(binding).version address that image's metadata. MERGE source references in RETURNING raise CK00001. INSERT/UPSERT SELECT source bindings do
 not escape into RETURNING. Scalar functions, parameters, predicates, CASE, constructors and
 [ARRAY/FIRST comprehensions](../expressions/comprehensions.md) work;
 [subqueries](../expressions/subqueries.md) execute; aggregates in the outer projection are excluded. Names and types follow [SELECT](../statements/select.md).
@@ -125,3 +126,5 @@ UPDATE fails with CD02006 (SQLSTATE 22012). In an automatic session the SELECT s
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentReturningBudgetTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentReturningWireTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Returning.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentMergeWireTests.cs`.

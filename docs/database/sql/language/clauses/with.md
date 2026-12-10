@@ -103,18 +103,17 @@ subquery may instead materialize its set.
 Single-pass scans reclaim consumed rows once every reader has passed them and the old working
 iteration no longer needs them. Unopened readers keep their required history. Nested-loop and
 correlated rescans retain history; UNION DISTINCT retains its membership set throughout production.
-Working/intermediate rows, shared buffers, DISTINCT state, retained results and query scratch share
-StatementMemoryBudget (default 64 MiB), including container growth. There is no spill.
-Retaining consumers refuse with CS05067 (53200) when they exceed it.
+Working rows, shared results, duplicate state and consumer scratch share the statement memory
+grant. Eligible recursive SELECTs can spill the working rows and results in producer order. Each
+reader sees the prefix available to it and can resume as later generations arrive. `UNION` retains
+its duplicate index across consumers, including blocking groups and windows. `UNION ALL` skips
+the index. DML sources, catalogs that disallow indexed partitions and other scratch retain their
+original memory limits. See [recursive query memory](../../performance.md#recursive-query-memory).
 
-Returned rows still materialize before delivery. From the executor's accounting, the default grant
-holds roughly 500,000 one-column BIGINT counter results with UNION ALL; wider rows, DISTINCT,
-rescans and other retained state reduce that capacity. This is a memory bound, not a row limit.
-In contrast, the tested million-row COUNT(*) counter retains less than 32 KiB. Native COUNT, SUM
-and AVG retain group keys and aggregate state as input arrives. Infinite inputs to bounded-state
-consumers, such as COUNT(*) or a top-K sort, can continue until cancelled. Windows, full sorts and
-INTERSECT/EXCEPT require completed input; consumers retaining unbounded input exhaust the grant
-even under an outer LIMIT. Put a finite LIMIT inside their input when appropriate.
+An outer `LIMIT` can stop a streaming consumer early. A window, full sort or blocking set
+operation that needs all input still drains the recursive source. On an unbounded input it can
+consume available resources or require cancellation. Apply a finite bound inside that input
+when appropriate. [Pagination](limit-offset.md) applies to the completed blocking result.
 
 Cancellation is checked for produced/scanned rows and iterations. Completion, early stopping,
 refusal and cancellation release the grants. Recursive INSERT/UPDATE/DELETE sources complete their
@@ -149,7 +148,7 @@ The source assigns no SQLSTATE to CS01026. Other ordinary query diagnostics stil
 | CS02065 | Anchor, recursive output or declared column-list width mismatch | 42601 |
 | CS02066 | UNION changes the anchor type, domain or type modifiers; cast hint | 42804 |
 | CS02067 | UNION changes or conflicts with anchor collation; COLLATE hint | 42P21 |
-| CS05067 | Retained recursive tables, buffers, DISTINCT state or consumer scratch exceed statement memory | 53200 |
+| CS05067 | Recursive memory admission fails for ineligible state, a row that cannot be spooled or scratch that must fit the grant | 53200 |
 | CS05090 | Internal invariant: a CTE opens more readers than its plan counted | XX000 |
 
 ## Examples
@@ -250,6 +249,9 @@ Result: TRUE after the first recursive row. Replacing `v = ANY` with `v IN` also
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveTables.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlRecursiveSpool.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.RecursiveLifetime.cs`.
 - **Execution and materialization** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlCteExecutionTests.cs`.
 - **Binding and constant bodies** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlCteExecutionTests.Binding.cs`.
 - **Syntax** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/tests/SqlCteParserTests.cs`.

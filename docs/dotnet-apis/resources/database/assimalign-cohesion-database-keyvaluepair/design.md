@@ -175,10 +175,8 @@ a snapshot transaction: catalog publications are self-committing, separate from 
 already returned result retains its capture. The executor receives only its session's database
 catalog and name; no selector can address another database.
 
-The catalog snapshot belongs to the catalog package. The executor obtains its public
-`IKeyValueCatalogSnapshot` contract through the `public static`
-`KeyValueCatalog.CaptureSnapshot(IKeyValueCatalog)` bridge - not through `IKeyValueCatalog`, which
-the capture is deliberately not a member of - with the capture implementation kept internal. It owns
+The catalog snapshot belongs to the catalog package. The executor calls `KeyValueCatalog.CaptureSnapshot()` to obtain a
+`KeyValueCatalogSnapshot`. The snapshot owns
 no storage handle and requires no disposal. The command executor returns the ordinary wire result
 shape:
 
@@ -203,7 +201,7 @@ without replacing existing entry-access tests.
 The model ships its own wire-protocol server — the **second model server**, the one whose
 construction fired the area's recorded server-core extraction trigger (2026-07-14) and thereby
 produced the evidence behind the settled placement. `KeyValueDatabaseServer` is a sealed
-implementation of the area root's `IDatabaseServer` contract fronting exactly one
+`DatabaseServer` that fronts exactly one
 `KeyValueDatabaseEngine` (`Create(engine, options)`, options in `KeyValueDatabaseServerOptions`),
 and this package carries its **own full copy of the server machinery** — accept loop, session state
 machine and frame pump (`Internal/`), auth/idle/session guardrails, two-phase drain. **Per-model
@@ -261,7 +259,7 @@ Evidence: `cohesion/resources/Database/Assimalign.Cohesion.Database.KeyValuePair
 
 `<name>` (entries + primary index pages — index pages ride the data storage's transactional page
 surface, no separate index file) and `<name>.catalog` (registrations + format marker), both via
-`IKeyValueStorageStrategy` — file-backed under `RootPath`, in-memory otherwise, the SQL strategy
+the internal `KeyValueStorageStrategy` — file-backed under `RootPath`, in-memory otherwise, the SQL strategy
 pattern. The primary index bootstraps at database creation inside a durably-committed bracket (the
 self-committing DDL posture), then persists its registration and the format marker as catalog
 self-commits; a crash between tree build and registration leaves only an orphaned root page (safe
@@ -323,9 +321,9 @@ translated at the model boundary, never leaked raw.
 transactional updates/deletes, and the existing packed location codec. `KeyValueRecordCodec` retains
 key/value payload encoding and delegates stamp operations to `RecordVersionStamp`; the shared
 [16-byte layout](../assimalign-cohesion-database-transactions/design.md#record-stamp-prefix-the-16-byte-contract)
-is the contract for subsequent models. The instance's thin `IStorageTransactionSource` adapter
+is the contract for subsequent models. The instance's `ResolveStatementBracket` delegate
 retains the engine's `DatabaseException` for a missing statement bracket; Indexing's
-`RecordVersionIndex` binds the primary index to the shared undo ledger without a reverse dependency.
+`BTreeRecordVersionIndex` binds the primary index to the shared undo ledger without a reverse dependency.
 
 Recovery ordering is unchanged: re-attach the primary index, analyze and scrub records, scrub the
 index with the same classification, then complete the deferred checkpoint before ensuring the
@@ -344,7 +342,7 @@ apply gate, and snapshot-based safe prune bound as the extracted copies.
 
 ## `Database` scope conformance (A5)
 
-Each session captures one database instance and its operation executor. `IKeyValueDatabase`
+Each session captures one database instance and its operation executor. `KeyValueDatabase`
 validates that instance identity before all five typed operations, including deferred scan
 enumeration. Typed requests carry no database selector; key bytes are data even when they resemble
 qualified names. The text grammar has no database selector or server administration verb. `Database`
@@ -396,31 +394,23 @@ packet-beta
 
 ## Phase 29 hosting composition
 
-`AddKeyValue(Action<IDatabaseApplicationContext, IKeyValueDatabaseEngineBuilder>)` replaces eager
+`AddKeyValue(string name, Action<KeyValueDatabaseEngineBuilder> configure)` replaces eager
 `AddKeyValueDatabase` and the sibling application `AddKeyValueServer`. The verb registers a
 dependency-free factory and returns the application builder. `Application` `Build` executes its
-callback; the model builder exposes all existing options, including `FileSystemPath? RootPath` and
-`IKeyValueStorageStrategy?`, and freezes them on its one `Build` attempt. It constructs the engine
-before invoking nested `AddWorker` and `AddServer` factories. No DI or configuration enters this
-model package. Direct `KeyValueDatabaseEngine.Create(options)` stays available.
+callback. The model builder copies its options, including `FileSystemPath? RootPath`, on its
+one build attempt. It constructs the engine before invoking nested `AddWorker` and `AddServer`
+factories. No DI or configuration enters this model package. Direct `KeyValueDatabaseEngine.Create(name, options)` stays available.
 
-The root builder interface earns its place through model-agnostic workers:
-`IDatabaseEngineWorker.Run` lets each engine pump factory-supplied implementations and quiesce them
-during disposal. No strongly typed factory overloads are added; server callbacks can cast to the
-model engine once, avoiding ambiguous overloads. `IDatabaseEngine.Servers` is read-only observation;
-application `Build` flattens it for lifecycle, while the engine owns server disposal, followed by
+The engine runs factory-supplied workers through `DatabaseEngineWorker.Run` and quiesces them
+during disposal. Worker and server factories receive the `KeyValueDatabaseEngine` directly.
+Application `Build` collects the read-only `DatabaseEngine.Servers` lists for lifecycle management, while the engine owns server disposal, followed by
 worker quiescence and database closure. Cleanup attempts independent children after a failure.
 Factory engines are application-owned; instance registrations remain caller-owned. `Database`
 create/open/drop/lookup now accept `DatabaseName`.
 
-No production hosting code currently consumes `IDatabaseEngineBuilder` generically. Its shared
-contract is retained for model-independent `AddWorker` composition; model-specific options stay on
-each derived builder interface.
-
-`KeyValueDatabaseEngine.CreateBuilder()` returns `IKeyValueDatabaseEngineBuilder`. This
-interface-first entry enables standalone nested composition and lets the concrete hosting-aware
-engine factory configure the same builder from its final configuration and services. The model still
-sees no DI or configuration contract.
+`KeyValueDatabaseEngine.CreateBuilder(name)` returns a `KeyValueDatabaseEngineBuilder` for
+standalone composition. The hosting registration configures the same builder when the application
+builds its engine. The model still sees no DI or configuration contract.
 
 ## Connection contracts
 
@@ -488,6 +478,10 @@ data opens or recovers. No SQLSTATE is assigned to `CV06106`.
 For an existing `kv` data set whose catalog is missing, the lifecycle tests observe this refusal:
 
 ```csharp
+using System;
+using System.Threading;
+using Assimalign.Cohesion.Database;
+
 try { await engine.OpenDatabaseAsync("kv", CancellationToken.None); }
 catch (DatabaseException failure)
 {
@@ -508,6 +502,9 @@ performs that validation on its first `MoveNextAsync`.
 With the test keys `a`, `b`, `user:1`, `user:2`, `z`, this returns all five in order:
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.KeyValuePair;
+
 await foreach (var entry in database.ScanAsync(session,
     new KeyValueScanOptions { End = Array.Empty<byte>() }))
 {
@@ -657,6 +654,16 @@ objectId and pages only for nonempty committed batches (at most 64). All are Inf
 build events have Info opcode, not Start/Stop activity semantics, and emit no indexed values.
 See [shared lifecycle events](../assimalign-cohesion-database-indexing/design.md#build-and-reclamation-events).
 
+## Wire parse-failure reporting (#1578, 2026-10-16)
+
+`StatementParseFailed` (event 10, Error) reports `sessionId`, `database`, `code`,
+`exceptionType` and `suppressedCount` (int). It reports at most once per second across
+sessions; the suppression payload saturates at `int.MaxValue`. The exact
+`total-statement-parse-failures` counter includes suppressed and disabled reports.
+Parameter decoding precedes the internal entry's closed, blank, canceled, offline and
+transaction checks, then parsing and the public typed NVI. Parse failures return
+`ParseFailure` before any root statement event; the connection remains ready.
+
 ## Sources
 
 - **Lane isolation evidence** — `cohesion/resources/Database/Assimalign.Cohesion.Database.KeyValuePair/tests/KeyValueWorkerResilienceTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/MaintenanceCapacityTests.cs`.
@@ -674,13 +681,3 @@ See [shared lifecycle events](../assimalign-cohesion-database-indexing/design.md
 
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.KeyValuePair/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.KeyValuePair/src/Assimalign.Cohesion.Database.KeyValuePair.csproj`.
-
-## Wire parse-failure reporting (#1578, 2026-10-16)
-
-`StatementParseFailed` (event 10, Error) reports `sessionId`, `database`, `code`,
-`exceptionType` and `suppressedCount` (int). It reports at most once per second across
-sessions; the suppression payload saturates at `int.MaxValue`. The exact
-`total-statement-parse-failures` counter includes suppressed and disabled reports.
-Parameter decoding precedes the internal entry's closed, blank, canceled, offline and
-transaction checks, then parsing and the public typed NVI. Parse failures return
-`ParseFailure` before any root statement event; the connection remains ready.

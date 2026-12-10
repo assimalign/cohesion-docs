@@ -25,10 +25,10 @@ accounting. [StorageTempStatement](storage-temp-statement.md) owns each statemen
 [Runs](storage-temp-run.md) hold opaque records in checked 8 KiB pages; the
 [sorter](storage-temp-sorter.md) provides stable external sorting and a streaming final merge,
 and [partitions](storage-temp-partitions.md) route records by caller-supplied hashes.
-SQL owns its space internally. Eligible SQL sorts, hash aggregation and DISTINCT, hash joins,
-retained SELECT outputs (including nested SELECTs and unordered CTAS sources), partitioned window
-stages, set operations and nested-loop inners use it where they would otherwise refuse; excluded
-shapes keep their memory refusals. See [SQL options](../assimalign-cohesion-database-sql/sql-database-engine-options.md#temporary-space).
+SQL uses this storage for eligible sorts, hash aggregation and joins, retained SELECT results, set
+operations and nested-loop inners. Indexed window partitions, membership vectors and recursive
+results and duplicate indexes share the statement quota. See
+[SQL options](../assimalign-cohesion-database-sql/sql-database-engine-options.md#temporary-space).
 
 Every new physical page checks the statement quota, engine quota and model-supplied free-space
 floor. The engine quota is explicit or min(10 GiB, floor(available bytes / 4)), fixed after
@@ -53,11 +53,17 @@ releases credit it. Other processes can consume space meanwhile, and a close sam
 release accounting can temporarily be credited twice. The floor is headroom, not reserved disk.
 Callers must not hold storage page latches across temporary-space calls.
 
-Private run format 2 has length-prefixed records and page headers with version, page ordinal,
-run identity, payload length and CRC-32C. It is independent of durable storage format 4.
-Reader failures after argument validation permanently fail that reader, including cancellation;
-retry raises CK05004 without I/O or another damage event/counter. Dispose statements on every
-exit; they close all owned runs, continuing cleanup after close failures.
+Private temporary format 3 stores each page's first record-header offset beside its used length,
+ordinal, run identity and CRC-32C. A byte seek checks the saved boundary on the next read using the
+destination page. A position inside a length prefix or payload makes that read fail with `CK05004`.
+A fixed-width reader also supports zero-based record ordinals. The record count denotes EOF.
+
+A prefix reader captures the writer's current end, record count and widths under the run lock.
+It reads a partial writer page and can seek within its captured prefix after later appends. Each
+reader uses one private page. Any read failure after argument validation, including cancellation,
+permanently fails that reader. Later reads and seeks report `CK05004` without I/O, another damage
+event or another counter increment. Disposing the statement closes every run it owns and continues
+cleanup after a close failure. These files are independent of the durable database format.
 
 [StorageTempException](storage-temp-exception.md) exposes CK05001–CK05006 separately from its
 unprefixed message. [Storage events](#storage-eventsource) report reservations and refusals
@@ -279,6 +285,8 @@ The model workers use the following due checks, exercised by MaintenanceCapacity
 allocation and dispatch cases:
 
 ```csharp
+using Assimalign.Cohesion.Database.Storage;
+
 static bool FlushDue(Storage storage) => storage.HasPendingCommits;
 static bool WriteBackDue(Storage storage) => storage.DirtyPageCount > 0;
 ```
@@ -366,6 +374,10 @@ StorageIOException for an unallocated or stale allocation or page 0. These chang
 With a newly created storage facade, this adapts the allocation/release setup in StorageStaleTouchTests:
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Storage;
+
 using (var allocation = storage.BeginTransaction())
 {
     using (var page = storage.AllocatePageForWrite(allocation, PageType.Index, ownerId: 17)) { }
@@ -574,7 +586,7 @@ completion-time target.
 The physical-file latency probe is opt-in with COHESION_DB_PROBES=1; default test runs report it
 as skipped. From a writable cohesion checkout, PowerShell users can run:
 
-```powershell
+```pwsh
 $env:COHESION_DB_PROBES = '1'
 dotnet test resources/Database/Assimalign.Cohesion.Database.Transactions/tests/Assimalign.Cohesion.Database.Transactions.Tests.csproj --filter FullyQualifiedName~CheckpointLatencyProbeTests
 ```
@@ -834,6 +846,9 @@ trigger overshoot to the admitted chunk; general statement journal bounds remain
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/StorageTempRun.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/StorageTempRunReader.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/tests/StorageTempSeekTests.cs`.
 - **Checkpoint admission and attribution** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Transactions/src/TransactionCheckpointInterlock.cs`, `tests/TransactionCoordinatorRecoveryTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/Internal/EventSource/StorageEventSource.cs`.
 
 - **Recovered format gates** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/Internal/Recovery/StorageRecoveredStream.cs`, `tests/StorageRecoveredViewTests.cs` and the model projects' `tests/RefusedOpenTests.cs`.

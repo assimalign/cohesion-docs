@@ -339,8 +339,15 @@ rows. Under EXPLAIN ANALYZE, nested hash joins under a permitted spill root prin
 `hash_budget=spill_on_refusal` even when nothing spills. Plain EXPLAIN of a fitting statement is unchanged.
 See [root sort spilling](../../performance.md#root-sort-spilling).
 
+A membership child or `RecursiveUnion` that writes temporary data reports `spilled_bytes`,
+`spill_partitions` and `spill_passes` on its own node. When only an indexed window partition
+spills, `WindowAgg` reports its runs even if the output projection fits.
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlIndexedSpillMetrics.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Planning/SqlPlanner.Describe.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.WindowPartitionCorpus.cs`.
 - **Join search and wire example** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Planning/SqlPlanner.Describe.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Client/tests/SqlJoinOrderSearchWireTests.cs`.
 - **Plans and no execution** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlExplainTests.cs`.
 - **Shape** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Execution/src/DatabasePlanDescription.cs`.

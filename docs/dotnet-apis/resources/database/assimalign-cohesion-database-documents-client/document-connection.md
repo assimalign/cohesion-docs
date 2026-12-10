@@ -32,7 +32,7 @@ public sealed class DocumentConnection : IAsyncDisposable
 ## Behavior and exceptions
 
 QueryAsync materializes rows or whole documents; ExecuteAsync returns the affected count (-1 for
-queries, zero for DDL and transaction controls, written count for INSERT/UPSERT, deleted count for DELETE, matched count for UPDATE). Parameters follow case-sensitive bare-name
+queries, zero for DDL and transaction controls, written count for INSERT/UPSERT, deleted count for DELETE, matched count for UPDATE, or all selected actions for MERGE). Parameters follow case-sensitive bare-name
 binding and accept JSON scalars/JsonElement values. Requests snapshot parameter/content bytes before
 their first await. Get returns null when absent; Put replaces/upserts and returns a new version;
 Delete returns whether a document existed. Expected versions must match visible content. Collection
@@ -78,6 +78,8 @@ or promises to undo committed work.
 With `items` already created, the wire transaction tests exercise this sequence:
 
 ```csharp
+using System;
+
 await connection.ExecuteAsync("BEGIN");
 await connection.PutAsync("items", "pending", "{}"u8.ToArray());
 Console.WriteLine((await connection.GetAsync("items", "pending")).HasValue); // True
@@ -88,6 +90,8 @@ Console.WriteLine((await connection.GetAsync("items", "pending")).HasValue); // 
 ## Example
 
 ```csharp
+using System;
+
 await connection.CreateCollectionAsync("items");
 var saved = await connection.PutAsync("items", "one", "{\"amount\":2}"u8.ToArray());
 var read = await connection.GetAsync("items", "one");
@@ -101,6 +105,8 @@ connection is rented from [DocumentClient](document-client.md); DocumentId has a
 After putting `{"amount":2}` under key one, this partial update affects one document:
 
 ```csharp
+using System;
+
 await connection.PutAsync("items", "one", "{\"amount\":2}"u8.ToArray());
 long matched = await connection.ExecuteAsync("UPDATE items SET amount = amount + 1");
 Console.WriteLine(matched); // 1; stored amount is 3
@@ -113,6 +119,10 @@ with CD02016/CD01017/CD02018, respectively, and a completed Failure permits reus
 ExecuteAsync accepts [UPSERT](../../../../database/document/language/statements/upsert.md) and returns
 the number of replaced/inserted pairs; it drains optional RETURNING rows. CD03012 rejects repeated input keys; decoded
 Failure preserves the rental. Generated UTF-8 JSON bytes agree with in-process and InMemory results.
+
+[MERGE](../../../../database/document/language/statements/merge.md) uses the same two calls. QueryAsync returns any
+requested images in selected source order and ExecuteAsync returns the combined affected count.
+A duplicate matched target gives CD01046 through a structured failure.
 
 ## Related reference
 
@@ -143,3 +153,5 @@ and [terminal delivery/TLS limits](../assimalign-cohesion-database-protocol/desi
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentTransactionTextWireTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentTransactionCancellationTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Client/tests/DocumentTransactionResetTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentMergeWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentWindowWireTests.cs`.
