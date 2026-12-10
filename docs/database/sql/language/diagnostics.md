@@ -30,8 +30,9 @@ See [COPY TO STDOUT](statements/copy-to.md).
 | CS02082 | Strict accessor structural error | 2203A |
 | CS02083 | Empty sequence with ERROR ON EMPTY | 2203F |
 | CS02084 | Context number exceeds jsonb exponent, precision or scale bounds | 22003 |
+| CS05067 | Retained INSERT SELECT source rows and SQL/JSON work together exceed the statement grant | 53200 |
 | CS05093 | Result cardinality or scalar-kind violation | 22034/2203B |
-| CS05094 | Path size, statement work or transient result memory limit exceeded | 54000 |
+| CS05094 | Path size, statement work or transient result memory limit exceeded. When a target table’s CHECK constraint, domain or index evaluates SQL/JSON, INSERT SELECT can refuse CS05067 where INSERT VALUES refuses CS05094. | 54000 |
 
 See [SQL/JSON path functions](functions/json-path.md).
 
@@ -548,7 +549,9 @@ working rows, shared results and duplicate indexes. CS05067 still refuses an uns
 above the temp record limit at every quota, or a reader exceeding the result grant. Only returned
 spilled client results take one of eight session slots; a ninth refuses CS05067. Internal caches,
 scalar/EXISTS bodies, CTAS sources and stage runs take no slot and close with the statement.
-INSERT SELECT does not spill and its source stays uncharged (#1828).
+INSERT SELECT sources and subqueries in INSERT, UPDATE, DELETE and MERGE charge their retained
+SELECT buffers to StatementMemoryBudget and never spill (#1828). If plain SELECT buffers exhaust the
+grant, the statement refuses CS05067 before the first write and leaves the target unchanged.
 
 Failed new operator fallbacks preserve the original CS05067/message with the temp cause in
 exception data. CK05002 is a physical quota refusal where more quota can permit completion.
@@ -780,6 +783,8 @@ InMemory/TCP session. I/O in named-control parameter reads or result preparation
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/docs/DESIGN.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlJsonPathFixTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveTables.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.

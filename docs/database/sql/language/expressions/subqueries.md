@@ -60,8 +60,9 @@ and scalar queries, while evaluating every projection the ordinary body would re
 stops reading the completed result after its first row; a scalar query reports cardinality on
 its second row. This is a retention bound, not early input termination. Blocking stages and paths
 that preserve staged volatile evaluation keep their existing evaluation. Independent cached
-values and correlated vectors in plain SELECT charge the statement memory budget; INSERT SELECT
-and DML subquery sources keep their existing policy.
+values and correlated vectors in plain SELECT charge the statement memory budget. INSERT SELECT
+and subqueries of data-changing statements share that grant. Their retained rows stay in memory,
+and a failed source reservation raises CS05067 before the target changes.
 
 These forms compose with supported SELECT projections, predicates, joins, grouping, ordering,
 ordinary numeric pagination and UPDATE/DELETE WHERE. At most 32 query levels, including derived

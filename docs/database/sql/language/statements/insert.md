@@ -63,6 +63,12 @@ It materializes the entire source under the statement snapshot before writing. R
 destination is therefore supported without feeding newly inserted rows back into the source.
 Any failure leaves none of the query-source statement's rows inserted.
 
+`INSERT ... SELECT` charges its materialized source and the rows copied for insertion to
+`StatementMemoryBudget`. A plain source of two non-null INT columns charges about 272 bytes per
+row (about 246,700 rows at the default 64 MiB grant). The source stays in memory and the statement
+raises `CS05067` before the first write if a reservation would exceed the grant. The INSERT write
+set of coerced values and encoded records falls outside this source charge.
+
 Constraint failures carry one Error diagnostic: `CS03037` (23505) for a duplicate primary,
 unique or unique-index key, `CS03038` (23514) for a CHECK/domain check, `CS03039` (23503)
 for a missing foreign-key parent, or `CS03024` (23502) for NOT NULL. Messages name the
@@ -115,6 +121,7 @@ Execute each statement separately; the insert reports the number of inserted row
 
 ## Sources
 
+- **INSERT source memory** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/docs/DESIGN.md`.
 - **Conformance evidence** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlProgramLimitConformanceTests.cs`.
 - **Conformance evidence** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlProgramLimitReviewTests.cs`.
 

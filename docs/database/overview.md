@@ -526,8 +526,8 @@ nested writers for that page on another thread are refused before exposing mutab
 
 SQL root plain hash aggregation/DISTINCT spills fixed states into eight partitions at up to
 eight levels. Eligible root hash joins spill plain column keys to an indexed temporary build,
-including mixed numeric keys and skew. Computed join keys still refuse CS05067. Fitting
-statements keep their original charges, results, calls and first errors. See
+including mixed numeric keys and skew. Computed join keys still refuse CS05067. Fitting SELECTs on these spill paths
+keep their original charges, results, calls and first errors. See
 [aggregation exclusions](sql/performance.md#hash-aggregation-and-distinct-spilling) and
 [join temporary-space limits](sql/performance.md#hash-join-spilling).
 
@@ -535,9 +535,10 @@ Every eligible retained SQL SELECT output has a spill owner: final results, unor
 ordered index scans (primary or secondary), nested SELECTs and hash-aggregation output. A single window
 partition can outgrow the grant, even without PARTITION BY.
 Membership values, recursive rows and recursive UNION duplicate keys can also spill. Internal
-runs take no client-result slot. INSERT SELECT does not spill and its source stays uncharged
-(#1828). A statement completing at the previous grant/quota keeps rows/order, calls, sequences,
-first error and RecordsExamined. See [remaining refusals and exact limits](sql/performance.md#root-sort-spilling).
+runs take no client-result slot. INSERT SELECT and subqueries in data-changing statements charge retained rows
+to the statement grant and cannot spill (#1828). A source that previously fit can now refuse
+CS05067 before its first write and leave the target unchanged. A statement that still fits at the
+same grant and quota keeps rows/order, calls, sequences, first error and RecordsExamined. See [remaining refusals and exact limits](sql/performance.md#root-sort-spilling).
 
 ## Format compatibility
 

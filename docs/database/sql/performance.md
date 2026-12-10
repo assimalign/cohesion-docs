@@ -83,8 +83,19 @@ Paths that preserve volatile evaluation or resolve deferred collations can still
 Evaluation completes before delivery. Fitting results retain their existing materialization;
 spilled results decode lazily within their reader grant.
 Plan-sized traversal, current-row state, storage iterator scratch and transient planning are
-outside it. INSERT SELECT does not spill and its source stays uncharged (#1828). DML subquery
-sources keep their existing policy.
+outside it. INSERT SELECT and subqueries in INSERT, UPDATE, DELETE and MERGE charge their
+retained SELECT buffers to the statement grant (#1828). They stay in memory. When a source
+reservation exceeds the grant, the statement refuses CS05067 before its first write and leaves
+the target unchanged.
+
+INSERT SELECT charges both the materialized result and the rows copied for insertion. The two
+row arrays charge separately, and shared wide payloads charge once during the copy. With two
+non-null INT columns, a plain INSERT SELECT charges about 272 bytes per source row (about
+246,700 rows at 64 MiB). A grouped or scalar aggregate that materializes the same input charges
+about 136 bytes per source row (about 493,400 rows before group and output state). With two INT
+columns and a separately allocated 1,024-character TEXT value per row, a plain INSERT SELECT peaks
+at 2,424 bytes per row during the copy, or 3,878,400 bytes for 1,600 rows. The coerced values and
+encoded records in the common VALUES/SELECT insert write set fall outside the source reservation.
 
 [CTAS](language/statements/create-table.md#create-table-as) charges like any SELECT, including
 sorting, grouping and caches, then charges kept output and copy buffers. Pagination does not
@@ -146,8 +157,8 @@ current outer row. Equality probes use a collation-aware index. Ordered comparis
 Empty inputs and NULL keep their [ordinary truth values](language/expressions/quantified-comparisons.md).
 
 The recursive and membership spill paths require a catalog that permits indexed partitions. A
-SQL-defined function, even one with only value-type parameters, excludes these paths. DML sources
-retain their existing memory policy. A membership comparison can build an index for the collation
+SQL-defined function, even one with only value-type parameters, excludes these paths. Membership subqueries in DML
+charge retained SELECT buffers to the statement grant and cannot spill. A membership comparison can build an index for the collation
 resolved at probe time.
 
 The recursive and membership operators share the statement temp quota. Encoded rows are limited to
@@ -165,8 +176,8 @@ index probe or hash build on that source. EXPLAIN shows the access paths, join a
 CS05067 (53200) before writes. UPDATE FROM, DELETE USING and MERGE also charge retained
 target identities, non-hash input buffers, derived copies, intermediate frames, associations,
 selected values, encoded replacements and joined cascade state. Exhaustion refuses before any
-write and releases reservations on every exit. Shared DML objects are charged once; INSERT SELECT
-and DML subquery sources keep their existing policy. Transient expression values remain outside
+write and releases reservations on every exit. Shared DML objects are charged once; retained SELECT buffers in INSERT SELECT
+and DML subqueries share the statement grant. Transient expression values remain outside
 the grant; plain SELECT result materialization now charges it.
 
 Equality-driven steps follow written source order. If only b is connected to the target by
@@ -262,7 +273,7 @@ durable database online. See [EXPLAIN hash fields](language/statements/explain.m
 
 Eligible retained SELECT output spills only where the previous build refused at its statement
 grant. Fitting statements at the same grant and temp quota complete identically: rows, order,
-CLR types/metadata, volatile calls, sequence values, first error and RecordsExamined. Statements
+CLR types/metadata, volatile calls, sequence values, first error and RecordsExamined. SELECT spill paths
 that still refuse retain their previous code. Spilling does not repeat expressions or storage visits.
 File engines use configured temporary space; in-memory engines require an explicit TempDirectory.
 
@@ -288,8 +299,8 @@ spill permission to excluded correlated/lateral execution owners.
 
 Ordered DISTINCT's seen set, joined DML, SQL/JSON, deferred collations and cells the temp
 codec cannot encode retain their refusals. Non-equi FULL joins refuse CS05070 during planning.
-**INSERT SELECT does not spill and its source stays uncharged
-(#1828).** CTAS is the table-writing statement whose source can spool.
+**INSERT SELECT and DML subqueries stay in memory even when temporary space is available.
+If a source reservation exceeds the shared grant, CS05067 stops the statement before the target changes (#1828).** CTAS is the table-writing statement whose source can spool.
 
 The dialect also retains exclusions for non-membership correlated/deferred frames and lateral inputs, grouping
 sets, ordered/opaque aggregate state, unproved hash expressions, ordered sequence deferral,
@@ -380,6 +391,7 @@ ANALYZE reports frame_visits, transitions, inverse_transitions and boundary_visi
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlDmlSourceMemoryTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.RecursiveLifetime.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Binding/SqlBoundTableCache.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowSpill.cs`.

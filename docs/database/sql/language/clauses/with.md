@@ -107,8 +107,9 @@ Working rows, shared results, duplicate state and consumer scratch share the sta
 grant. Eligible recursive SELECTs can spill the working rows and results in producer order. Each
 reader sees the prefix available to it and can resume as later generations arrive. `UNION` retains
 its duplicate index across consumers, including blocking groups and windows. `UNION ALL` skips
-the index. DML sources, catalogs that disallow indexed partitions and other scratch retain their
-original memory limits. See [recursive query memory](../../performance.md#recursive-query-memory).
+the index. DML sources cannot spill. Their retained SELECT buffers charge the statement grant, while recursive
+state keeps its own reservation. Catalogs that disallow indexed partitions and other scratch retain
+their original memory limits. See [recursive query memory](../../performance.md#recursive-query-memory).
 
 An outer `LIMIT` can stop a streaming consumer early. A window, full sort or blocking set
 operation that needs all input still drains the recursive source. On an unbounded input it can

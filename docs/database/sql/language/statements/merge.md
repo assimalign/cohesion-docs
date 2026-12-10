@@ -144,8 +144,8 @@ serialization refusals abort the transaction and require a full transaction retr
 StatementMemoryBudget covers hash builds and retained target identities, source buffers,
 derived copies, intermediate frames, associations, selected values and encoded replacements,
 including joined-statement cascade state. Exhaustion reports CS05067 (53200) before any write;
-there is no spill. INSERT SELECT and DML subquery sources retain their existing policy; transient
-expression values remain outside the grant. Plain SELECT materialized results now charge it.
+there is no spill. INSERT SELECT and DML subquery sources charge their retained rows to the same grant.
+Transient expression values remain outside the grant. Plain SELECT materialized results now charge it.
 Reservations release on every exit. See [memory options](../../../../dotnet-apis/resources/database/assimalign-cohesion-database-sql/sql-database-engine-options.md#statement-memory).
 
 ### Concurrent target changes
@@ -297,6 +297,7 @@ checks reject this swap.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlMergeMemoryRegressionTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Planning/SqlPlanner.Merge.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlMergeBindingTests.cs` and `SqlMergeSourceTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlMergeExecutionTests.cs` and `SqlJoinedDmlMemoryTests.cs`.

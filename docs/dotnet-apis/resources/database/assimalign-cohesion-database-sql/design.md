@@ -2303,7 +2303,18 @@ child rows or comparison vector. Independent vectors serve the statement and cor
 serve one outer row. An eligible window can spool one oversized partition, explicit or implicit.
 Plain bytes that fill the grant first also
 cause window/JSON memory refusals to use CS05067. Without plain bytes live, those retain CS05079
-and CS05094. INSERT SELECT and DML subquery sources keep their existing policy.
+and CS05094. INSERT SELECT sources and subqueries in INSERT, UPDATE, DELETE and MERGE charge
+retained buffers to the statement grant in memory. If a source reservation exceeds the grant,
+the statement refuses CS05067 before its first write and leaves the target unchanged, even with
+temporary space available. INSERT SELECT charges the materialized result and the rows copied for
+insertion. The two row arrays charge separately, and shared wide payloads charge once during the
+copy. With two non-null INT columns, a plain INSERT SELECT charges about 272 bytes per source row
+(about 246,700 rows at 64 MiB). A grouped or scalar aggregate that materializes the same input
+charges about 136 bytes per source row (about 493,400 rows before group and output state).
+With two INT columns and a separately allocated 1,024-character TEXT value per row, a plain
+INSERT SELECT peaks at 2,424 bytes per row during the copy, or 3,878,400 bytes for 1,600 rows.
+The common VALUES/SELECT insert write set of coerced values and encoded records is outside the
+source reservation.
 See [statement memory](../../../../database/sql/performance.md#statement-memory).
 
 Binding proves eligible paths and preserves complete residuals. Statement-local bounded B-tree

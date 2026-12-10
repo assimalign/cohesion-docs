@@ -2,10 +2,10 @@
 
 Removes rows selected from a stored table.
 
+> **Status:** Partial. The documented subset is measured against the live SQL engine.
+
 Use [TRUNCATE](truncate.md) to empty complete table sets with FK closure and identity policies.
 It preserves definitions, reports affected count 0 and runs only as an automatic statement.
-
-> **Status:** Partial. The documented subset is measured against the live SQL engine.
 
 ## Syntax
 
@@ -165,7 +165,7 @@ keep bound order. [EXPLAIN](explain.md#source-dml) describes these paths without
 StatementMemoryBudget covers hash builds and retained targets, source/intermediate buffers,
 derived copies, associations and joined cascade state. CS05067 (53200) refuses exhaustion before
 any write; reservations release on every exit, with no spill. INSERT SELECT and DML subquery
-sources retain their existing policy; transient expression values remain outside the grant.
+sources charge their retained rows to the same grant. Transient expression values remain outside the grant.
 Plain SELECT materialized results now charge it.
 
 A concurrently committed change to a collected target raises the existing first-updater-wins

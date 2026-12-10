@@ -152,7 +152,9 @@ duplicate state can use temporary storage. Ordered DISTINCT's seen set, joined D
 deferred collations and unencodable cells can still refuse. Some catalogs permit only explicit
 window partitions that fit the remaining grant. A failed window fallback preserves the original
 `CS05079` (54000) or `CS05067` (53200). Non-equi FULL joins refuse `CS05070` at planning.
-INSERT SELECT does not spill and its source stays uncharged (#1828).
+INSERT SELECT and subqueries in data-changing statements charge retained rows to the statement
+grant. They cannot spill. If a source reservation exceeds the grant, CS05067 refuses the statement
+before the first write and the target stays unchanged (#1828).
 See [capacity and remaining dialect exclusions](../performance.md#remaining-refusals).
 
 ## Sources
