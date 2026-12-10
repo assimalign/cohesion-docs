@@ -32,10 +32,9 @@ statement's snapshot and work/memory budgets, including correlated and DML forms
 The [operator precedence](language/expressions/operators.md#precedence) now places IS above
 comparisons and EXISTS between them; this changes unparenthesized mixed predicates.
 
-[OVER and named WINDOW](language/statements/select.md#windows) execute eight ranking/navigation
-functions after grouping/HAVING. Frames, aggregate OVER and value windows remain deferred.
-[MERGE](language/statements/index.md#merge-planning) parses, renders, binds, plans and explains;
-execution is not available yet: it refuses CD05022, and Supports("MERGE") reports false.
+[OVER and named WINDOW](language/statements/select.md#windows) compute ranking, navigation, value
+and aggregate results after grouping/HAVING. [MERGE](language/statements/merge.md) uses a document
+key to select updates, deletes or inserts against the statement snapshot.
 
 ## Reading and writing
 
@@ -195,3 +194,6 @@ transaction reports CD04105 and faults it; ROLLBACK recovers the session.
 - **Semantics and limits** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/docs/DESIGN.md`.
 - **Catalog** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/docs/OVERVIEW.md`.
 - **Storage** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/docs/OVERVIEW.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.

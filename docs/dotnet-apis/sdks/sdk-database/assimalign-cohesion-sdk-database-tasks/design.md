@@ -79,8 +79,15 @@ migration numbering and explicit KeyValuePair failures. See [task tests](../msbu
 
 [Assembly](index.md) · [SDK home](../index.md)
 
+## Packaged notices
+
+The task project packs `licenses/Database.Types.Text/POSTGRESQL_LICENSE.txt` beside
+`licenses/Database.Types.Text/SNOWBALL_LICENSE.txt`. Both come from the text library’s docs
+folder.
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/docs/POSTGRESQL_LICENSE.txt`.
 - **Source** — `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Tasks/docs/DESIGN.md`
 - **Source** —
   `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Tasks/src/Assimalign.Cohesion.Sdk.Database.Tasks.csproj`

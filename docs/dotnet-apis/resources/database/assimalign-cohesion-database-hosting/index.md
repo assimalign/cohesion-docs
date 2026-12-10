@@ -26,27 +26,27 @@ See the [source-backed usage examples](examples/index.md).
 Model verbs are `AddSql`, `AddDocuments`, `AddGraph`, `AddKeyValue`, and `AddBlob`; they return
 the application builder and ship with their model package. Servers and workers are registered with
 deferred factories on the model engine builder. There is no application-level `AddServer` or `Use`
-composition method. Direct model `Engine.Create(options)` remains available for standalone use.
+composition method. Direct model `Engine.Create(name, options)` remains available for standalone use.
 
 The concrete hosting builder supplies `Environment`, `Configuration`, `Logging`, `Services`, and
 build-aware `AddEngine(name, factory)`. Each model's engine builder declares and provisions its
 databases inside application Build. Lifecycle services come from `AddService` and `IHostService`
-registrations on `builder.Services`. Start order is `AddService` registrations, container services,
-the optional reopen service, then servers. Each group preserves registration order; stop reverses
-the complete order, draining servers first. The root interfaces expose no configuration or DI types.
+registrations on `builder.Services`. Both start in their combined registration order, followed by
+the optional health listener, the optional reopen service, and the servers. Stop reverses the
+complete order, draining servers first. The root interfaces expose no configuration or DI types.
 
-Instance engines and services remain caller-owned. `AddEngine` and `AddService` factory products
-belong to the application; engines own their nested servers/workers. Disposal stops the host and disposes its owned
-services and engines, then its provider, logger factory, configuration and configuration file system.
-Build invokes each unkeyed container `IHostService` factory once, directly. These registrations
+Instance engines and services remain caller-owned. The provider owns `AddEngine` and `AddService`
+factory products. Engines own their nested servers/workers. Disposal stops the host, then disposes
+the provider, logger factory, configuration and configuration file system.
+Build resolves all unkeyed `IHostService` registrations once through the provider. These registrations
 must be singletons; scoped or transient registrations fail Build with
 `Lifecycle service registration '{0}' must be a singleton.`, naming the descriptor. A null product
-fails with `A service factory returned null.` The application disposes lifecycle factory products
-in reverse registration order before engines; container instance registrations remain borrowed.
+fails with `A service factory returned null.` The provider disposes lifecycle factory products
+in reverse creation order before engines. Container instance registrations remain borrowed.
 Each application supports one start lifecycle.
 
-A forwarding factory (`sp => sp.GetRequiredService<X>()`) transfers a provider-owned object, so
-both the application and provider dispose it. Its `Dispose` must be idempotent; use
+A forwarding factory (`sp => sp.GetRequiredService<X>()`) returns a provider-owned object
+that the provider disposes once. Use
 `AddService(instance)` or an instance registration to retain caller ownership. Keyed registrations
 are not lifecycle services.
 

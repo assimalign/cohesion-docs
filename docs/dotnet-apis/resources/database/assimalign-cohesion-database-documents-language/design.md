@@ -30,7 +30,7 @@ public constructors retain child references and semantic validation belongs to t
 Offsets use zero-based UTF-16 with exclusive ends and one-based lines. Parsing returns diagnostics;
 DocumentQueryRequest and session execution reject all parser errors before planning. Expressions
 have a 128-level recursive parse bound. [OqlFunctions](oql-functions.md) is the immutable table of
-META, eleven native aggregate names, eight ranking/navigation windows and 34 scalars, shared by parser, profile and engine. [OqlFunction](oql-function.md)
+META, eleven native aggregate names, twelve window-only functions and 34 scalars, shared by parser, profile and engine. [OqlFunction](oql-function.md)
 records arity, JSON kinds and result type; [OqlCallExpression](oql-call-expression.md) retains calls.
 Unknown calls report CD00008, invalid arity/star CD00006 and deferred calls CK00001.
 
@@ -40,22 +40,21 @@ Unknown calls report CD00008, invalid arity/star CD00006 and deferred calls CK00
 source, lookup/ANSI key, UPDATE/DELETE/INSERT actions and RETURNING. Action WHERE filters share
 the optional Predicate shape, including OqlMergeDeleteAction(OqlExpression? predicate = null).
 Mutation lists are read-only snapshots. Canonical ToString preserves tree shape within a
-128-level complete-tree/canonical parse bound. Both forms bind and EXPLAIN without reads,
-callbacks or probes; execution refuses CD05022 until MERGE execution is available. The Merge clause constant exists,
-but OqlLanguageProfile.Instance.Supports("MERGE") remains false. See
-[scope and CK00001 boundaries](../../../../database/document/language/statements/index.md#merge-planning).
+128-level complete-tree/canonical parse bound. Both forms execute and the profile advertises MERGE. EXPLAIN describes the key
+access, action filters and RETURNING without invoking callbacks or reading target documents.
+See [MERGE](../../../../database/document/language/statements/merge.md).
 
 [OqlWindowExpression](oql-window-expression.md) retains Call and exactly one of Name or
 Specification; [OqlWindowDefinition](oql-window-definition.md) and
 [OqlWindowSpecification](oql-window-specification.md) represent named/copy/inline windows.
-OqlSelectExpression.Windows uses the optional windows constructor argument. OqlFunction.WindowKind
-identifies the eight executable functions. OqlFunctions.All and the profile Instance gain their
-entries without signature changes, and Over/Window clause constants advertise support.
+Window expressions retain explicit FROM and nulls modifiers separately from the
+call. A specification optionally carries a [frame](oql-window-frame.md). Direct named
+references can reuse a framed definition. Copying one raises CD01053. The shared function
+table identifies twelve window-only functions. Ordinary aggregates also accept OVER.
 Names stay ordinal/case-sensitive, copies see earlier definitions and placement is SELECT
 projection/final ORDER BY only. CD01041–CD01045 identify naming, reference, shape, placement and
-nesting failures. Frames/aggregate OVER/value windows remain CK00001. Registration reserves all
-twelve window names, including the four deferred ones. See
-[defaults and quoting](../../../../database/document/language/statements/select.md#windows).
+nesting failures. Registration reserves all twelve window names. Frames use ROWS or offset-free
+RANGE. See [window defaults and scope](../../../../database/document/language/statements/select.md#windows).
 
 ## SQL++ values
 
@@ -130,7 +129,7 @@ assigned SQLSTATE. LETTING remains CK00001.
 
 ## RETURNING
 
-INSERT/UPSERT/UPDATE/DELETE retain an optional [OqlReturningExpression](oql-returning-expression.md),
+INSERT/UPSERT/UPDATE/DELETE/MERGE retain an optional [OqlReturningExpression](oql-returning-expression.md),
 with ordered Projections and IsValue for RAW/VALUE. OqlClauses.Returning is `RETURNING`.
 The [language reference](../../../../database/document/language/clauses/returning.md) records target
 binding, image/order rules, MISSING, transactional projection and preflight limits.
@@ -358,3 +357,8 @@ without lookups. No SQLSTATE is assigned to these conditions.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/docs/DESIGN.md`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlPredicateParserTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/OqlExecutionConformanceTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlLanguageProfile.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlWindowExpression.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlWindowSpecification.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.

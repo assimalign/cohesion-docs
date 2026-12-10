@@ -1,5 +1,7 @@
 # OqlExplainExpression
 
+Represents a request to describe an OQL data statement without executing it.
+
 Namespace: `Assimalign.Cohesion.Database.Documents.Language`.
 
 ## Signature
@@ -19,12 +21,16 @@ nested EXPLAIN and ANALYZE report CK00001. Parsing returns diagnostics; executin
 request throws DatabaseParseException before planning.
 
 MERGE describes source, key access, ordered actions/filters and RETURNING without document
-reads, probes or callbacks. Actual MERGE execution remains CD05022. SELECT windows add
-WindowAggregate with keys/sort-sharing groups; see [EXPLAIN](../../../../database/document/language/statements/explain.md).
+reads, probes or callbacks. For window queries, WindowAggregate lists shared partition/order keys
+and the effective frame of each frame-capable function. See [EXPLAIN](../../../../database/document/language/statements/explain.md).
 
 ## Example
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var statement = (OqlQueryStatement)new OqlQueryParser().Parse(
     "EXPLAIN SELECT name FROM items");
 var explain = (OqlExplainExpression)statement.OqlExpression;
@@ -39,3 +45,4 @@ Console.WriteLine(explain.Statement is OqlSelectExpression); // True
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlExplainExpression.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentExplainTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Describe.cs`.

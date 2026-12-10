@@ -115,13 +115,13 @@ These reasons are plan details, not diagnostic codes.
 
 ### MERGE and windows
 
-[MERGE](index.md#merge-planning) explains as Merge, source operators, KeyLookup/KeyJoin,
+[MERGE](merge.md) explains as Merge, source operators, KeyLookup/KeyJoin,
 MergeUpdate/MergeDelete/MergeInsert in order, filters and RETURNING. It evaluates no source,
-key or action expression, performs no target probe and reads/writes no documents. Execution
-without EXPLAIN refuses CD05022, because MERGE execution is not available yet. MERGE action filters remain residuals after matching.
+key or action expression, performs no target probe and reads or writes no documents.
+Action filters are evaluated after matching when the statement executes.
 
 [Windows](select.md#windows) add WindowAggregate after grouping/HAVING, before projection,
-DISTINCT and final paging. Detail names partition/order keys and groups that share a sort.
+DISTINCT and final paging. Detail lists the partition and order keys, shared sorts and the written or effective default frame for each frame-capable call.
 EXPLAIN validates window names, placement, literal counts/offsets and budgets without reading values.
 
 ## Examples
@@ -157,3 +157,6 @@ See [transactions](transactions.md).
 - **Description and no execution** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentExplainTests.cs`.
 - **Ordering eligibility** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentOrderedAccessTests.cs`.
 - **JSON rows** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentExplainWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Describe.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameStageTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentMergeWireTests.cs`.

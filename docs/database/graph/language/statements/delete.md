@@ -17,7 +17,7 @@ DELETE variable [ , ...n ]
 |---|---|
 | `MATCH` with optional `WHERE` | Supported |
 | Comma-separated bound node/relationship variables | Supported |
-| `RETURN` after deletion | Recognized, not supported (`CK00001`) |
+| Immediate RETURN after DELETE | Top level raises CK00001. A CALL body may return independent values. |
 
 ## Arguments
 
@@ -51,6 +51,8 @@ Other incident relationships would still prevent deletion of `a`.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallDeletedEntityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/DESIGN.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlQueryParserTests.cs`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/docs/DESIGN.md`.

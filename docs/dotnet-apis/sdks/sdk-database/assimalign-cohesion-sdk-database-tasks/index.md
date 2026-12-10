@@ -11,8 +11,12 @@ execute consumer entry points.
 - **Tasks** — [Parameters, errors, and tests](../msbuild/tasks.md).
 - **SDK** — [Database SDK](../index.md).
 
+The task package carries `POSTGRESQL_LICENSE.txt` and `SNOWBALL_LICENSE.txt` side by side in
+`licenses/Database.Types.Text/`.
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/docs/POSTGRESQL_LICENSE.txt`.
 - **Source** —
   `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Tasks/src/Assimalign.Cohesion.Sdk.Database.Tasks.csproj`
 - **Source** — `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Tasks/docs/OVERVIEW.md`

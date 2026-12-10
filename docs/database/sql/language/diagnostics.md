@@ -1,10 +1,10 @@
 # Diagnostics (Cohesion SQL)
 
-SQL uses `CS` across syntax, binding, value, schema, transaction, execution and storage categories. See the [code scheme and registry](../../error-codes.md).
-
-SQL reports coded parser, binding, planning and execution diagnostics.
+SQL uses the `CS` prefix for syntax, binding, value, schema, transaction, execution and storage diagnostics.
 
 > **Status:** Implemented.
+
+See the [code scheme and registry](../../error-codes.md).
 
 ## SQL COPY TO STDOUT
 
@@ -543,9 +543,8 @@ records/minimum working sets and eight-level group repartition exhaustion retain
 Index builds add new workspace refusals: direct CREATE INDEX/UNIQUE/PRIMARY KEY reports CS05067;
 schema-apply/rollback rebuilds report CS03402 with that cause. Increase StatementMemoryBudget.
 See [hash limits](../performance.md#hash-aggregation-and-distinct-spilling).
-Every eligible retained SELECT output now has a spill owner, including unordered CTAS,
-ordered index scans (primary or secondary), nested SELECTs, hash-aggregation output, partitioned windows, set operations
-and nested-loop inners. CS05067 still refuses an unsupported spill cell/key, an encoded row
+Eligible retained SELECT outputs can spill, as can window partitions, membership vectors and recursive
+working rows, shared results and duplicate indexes. CS05067 still refuses an unsupported spill cell/key, an encoded row
 above the temp record limit at every quota, or a reader exceeding the result grant. Only returned
 spilled client results take one of eight session slots; a ninth refuses CS05067. Internal caches,
 scalar/EXISTS bodies, CTAS sources and stage runs take no slot and close with the statement.
@@ -655,7 +654,7 @@ RECURSIVE ... MERGE remain CK00001. Plain WITH ... MERGE executes. No format cha
 | CS02065 | Anchor, recursive output or declared column-list width mismatch | 42601 |
 | CS02066 | UNION changes the anchor type, domain or modifiers; cast hint | 42804 |
 | CS02067 | UNION changes or conflicts with anchor collation; COLLATE hint | 42P21 |
-| CS05067 | Retained recursive tables, buffers, DISTINCT state or consumer scratch exceed statement memory | 53200 |
+| CS05067 | Recursive memory admission fails for ineligible state, a row that cannot be spooled or scratch that must fit the grant | 53200 |
 | CS05090 | Internal invariant: a CTE opens more readers than its plan counted | XX000 |
 
 ## SQL window functions
@@ -729,9 +728,9 @@ count before FILTER/arguments across functions, partitions and stages, including
 Equal cached frames spend none. ANALYZE reports frame_visits, transitions, inverse_transitions
 and boundary_visits. CS05079 covers window grant exhaustion with no plain SELECT bytes live;
 when plain bytes fill the grant first it uses CS05067 (53200). DML/recursive cache admission to
-the window owner can also use CS05067. Eligible partitioned stages spill; a single partition
-above the remaining grant still refuses with the original code. See the linked memory section for
-eligibility and no-spill fixture limits.
+the window owner can also use CS05067. Eligible windows can spill even when one partition exceeds
+the remaining grant, including a window without `PARTITION BY`. When a spill cannot satisfy the
+original memory refusal, the caller receives that refusal. See the [window spill limits](../performance.md#remaining-refusals).
 
 ## JSON access
 
@@ -781,6 +780,9 @@ InMemory/TCP session. I/O in named-control parameter reads or result preparation
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveTables.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.
 - **Joint typed migrations** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md`, `Assimalign.Cohesion.Database.Sql/src/Internal/Provisioning/SqlProvisioningCodes.cs` and `tests/SqlJointTypeMigrationTests.cs` with its partials at `0b00f181e`.
 - **Savepoint fix pass** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SavepointFixTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Client/tests/SavepointFailureWireTests.cs` at `ff5112515`.
 - **Batch 17 JSON and savepoints** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md` at `ad0da989f`, checked against `SqlJsonAccessTests.cs`, `SqlJsonReviewFixTests.cs` and `NamedSavepointTests.cs` in the SQL tests.

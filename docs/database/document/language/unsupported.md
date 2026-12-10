@@ -8,14 +8,15 @@ OQL rejects recognized forms beyond its executable SQL++ subset with coded diagn
 | --- | --- | --- |
 | General/comma joins, reversed equality, ON KEYS, derived/expression right-hand sources | CK00001 | [Key JOIN and NEST](clauses/join.md) execute with META(b).id = key; top-level qualified stars execute in ungrouped joined SELECTs |
 | WITH; explicit set-operator DISTINCT | CK00001 | [UNION, INTERSECT and EXCEPT](statements/select.md#set-operations), including ALL, execute in every query position |
-| MERGE execution | CD05022 | [MERGE](statements/index.md#merge-planning) parses, renders, binds, plans and explains; executable profile support reports false until MERGE execution is available |
-| Frames, aggregate OVER, FIRST_VALUE/LAST_VALUE/NTH_VALUE, RATIO_TO_REPORT, RESPECT/IGNORE NULLS | CK00001 | [Eight ranking/navigation windows](statements/select.md#windows) execute with OVER/named WINDOW |
-| Nonliteral NTILE counts or LAG/LEAD offsets; scalar function OVER | CK00001 | Positive literal buckets, nonnegative literal offsets; LOWER(x) OVER () is excluded |
+| General ANSI MERGE predicates, target-dependent keys and source references in MERGE RETURNING | CK00001 | [MERGE](statements/merge.md) accepts lookup or key-equality targets. |
+| Offset RANGE, GROUPS, EXCLUDE and dynamic ROWS offsets | CK00001 | [Frames](statements/select.md#windows) support physical ROWS and offset-free RANGE. |
+| Nonliteral NTILE counts, LAG/LEAD offsets or NTH_VALUE indexes | CK00001 | Counts and indexes must be positive and offsets nonnegative Int64 literals. |
+| Scalar function with OVER | CD01052 | Built-in and registered aggregates and window-only functions accept OVER. |
 | Subqueries in compound ORDER BY; extra outer tail on an already-tailed lone parenthesized query | CK00001 | Compounds execute in expression subqueries, derived FROM and INSERT/UPSERT sources |
 | LIMIT m, n and FETCH FIRST | CK00001 | Use [LIMIT n OFFSET m](clauses/limit-offset.md); SELECT paging executes |
 | Multi-binding quantifiers, ANY AND EVERY, ODMG FOR ALL/EXISTS | CK00001 | [ANY/SOME/EVERY](expressions/quantified-predicates.md) with one binding and [array IN](expressions/operators.md#in-and-between) execute |
 | UNNEST/JOIN/NEST in UPDATE/DELETE, WITHIN, FLATTEN calls | CK00001 | SELECT [UNNEST/LEFT UNNEST](clauses/unnest.md) executes |
-| OPTIONS | CK00001 | No statement TTL/version header; [RETURNING](clauses/returning.md) executes on INSERT, UPSERT, UPDATE and DELETE |
+| OPTIONS | CK00001 | No statement TTL/version header; [RETURNING](clauses/returning.md) executes on INSERT, UPSERT, UPDATE, DELETE and MERGE |
 | UPDATE USE KEYS, LIMIT or FOR | CK00001 | One collection, SET and/or UNSET and optional WHERE |
 | DELETE USE KEYS or LIMIT | CK00001 | One collection and optional WHERE; no key-selector or delete pagination |
 | IS KNOWN/IS UNKNOWN, UNDEFINED | CK00001 | MISSING is the absent value; NIL means NULL |
@@ -56,3 +57,7 @@ outside this reference's implemented surface.
 
 - **Reservations and capabilities** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/docs/DESIGN.md`.
 - **Vocabulary** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/Internal/OqlUnsupportedVocabulary.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Merge.cs`.

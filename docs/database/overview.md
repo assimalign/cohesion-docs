@@ -40,7 +40,7 @@ the server. Cross-engine transactions are not provided.
 | `Assimalign.Cohesion.Database.Indexing` | Shared key/index structures, including B+Tree indexes |
 | `Assimalign.Cohesion.Database.Transactions` | Multi-version concurrency control (MVCC), snapshots, locks, transaction state, and durability binding |
 | `Assimalign.Cohesion.Database.Types` | Shared scalar identities, collation, binary encoding, and boxed-value codec |
-| [`Assimalign.Cohesion.Database.Types.Text`](../dotnet-apis/resources/database/assimalign-cohesion-database-types-text/index.md) | Versioned simple/English analysis and immutable tsvector values; no index/query consumer yet |
+| [`Assimalign.Cohesion.Database.Types.Text`](../dotnet-apis/resources/database/assimalign-cohesion-database-types-text/index.md) | Simple and English analysis, immutable text vectors, full-text queries, per-vector matching and ranking |
 | `Assimalign.Cohesion.Database.Language` | Shared lexer/parser/diagnostic infrastructure |
 | `Assimalign.Cohesion.Database.Execution` | Query request/result and execution-pipeline contracts |
 | `Assimalign.Cohesion.Database.Protocol` | Bounded framing, handshake, lifecycle, errors, version negotiation, fixed model-family binding |
@@ -58,8 +58,8 @@ features have no current runtime API.
 
 The [temporary-space substrate](../dotnet-apis/resources/database/assimalign-cohesion-database-storage/design.md#disposable-query-storage)
 provides quotas, checked runs, sorting and hash partitions. Eligible SQL sorts, hash aggregation and DISTINCT,
-hash joins, retained SELECT outputs (including nested SELECTs and unordered CTAS sources), partitioned
-window stages, set operations and nested-loop inners use it where they would otherwise refuse; excluded
+hash joins, retained SELECT outputs (including nested SELECTs and unordered CTAS sources), window
+partitions, membership subqueries, recursive CTEs, set operations and nested-loop inners use it where they would otherwise refuse; excluded
 shapes keep their memory refusals. See [spill eligibility and lazy result lifetime](sql/performance.md#root-sort-spilling).
 
 ## Host composition
@@ -532,8 +532,9 @@ statements keep their original charges, results, calls and first errors. See
 [join temporary-space limits](sql/performance.md#hash-join-spilling).
 
 Every eligible retained SQL SELECT output has a spill owner: final results, unordered CTAS,
-ordered index scans (primary or secondary), nested SELECTs and hash-aggregation output. Partitioned windows spill one
-partition at a time; set operations and nested-loop inners use input-order stages. Internal
+ordered index scans (primary or secondary), nested SELECTs and hash-aggregation output. A single window
+partition can outgrow the grant, even without PARTITION BY.
+Membership values, recursive rows and recursive UNION duplicate keys can also spill. Internal
 runs take no client-result slot. INSERT SELECT does not spill and its source stays uncharged
 (#1828). A statement completing at the previous grant/quota keeps rows/order, calls, sequences,
 first error and RecordsExamined. See [remaining refusals and exact limits](sql/performance.md#root-sort-spilling).
@@ -554,6 +555,10 @@ and reload. Shared physical storage remains format 4 and B-tree pages remain for
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlMembershipVector.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlRecursiveSpool.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowPartition.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/TextQuery.cs`.
 - **Graph standard** — `cohesion/docs/resources/Database/DESIGN.md` records ISO/IEC 39075:2024 in the model-root table.
 
 - **Provisional durability and storage integrity** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlWorkerResilienceTests.cs`, `cohesion/resources/Database/Assimalign.Cohesion.Database.KeyValuePair/tests/KeyValueWorkerResilienceTests.cs`, and `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/docs/DESIGN.md`.

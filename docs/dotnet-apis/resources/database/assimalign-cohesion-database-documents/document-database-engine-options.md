@@ -15,7 +15,9 @@ identifiers, raw star bytes and expanded bindings), catalog/sort staging, group 
 native accumulator state, DISTINCT sets, ARRAY_AGG inputs/results and projection/order storage
 share it with GROUP AS wrappers/arrays, DML pending buffers and RETURNING. INSERT/UPSERT SELECT
 sources and RETURNING use the same operation counter. Compound distinct keys, sort buffers and
-retained output share this grant (CD05018).
+retained output share this grant (CD05018). MERGE charges retained target lookups, pending
+keys and action images before applying mutations. Framed windows charge state, cached values
+for IGNORE NULLS and retained results. These operators do not spill.
 RETURNING covers metadata, row/value arrays (including normalization/result copies), scalars,
 strings, JSON clones and preserved whole-document
 bytes. A clone costs 128 bytes plus its UTF-8 length plus 12 bytes per token, including property names
@@ -42,7 +44,9 @@ The positive count bounds work across all query depths. Query blocks with subque
 sources or key joins charge reached expression evaluations, including cache hits; unreached
 branches spend no work. Plain collection scans keep the same rule inside top-level compounds;
 a charged sibling does not enable expression charges for a plain-scan operand. Compounds also
-charge row processing, equality comparisons and sorting. Engine
+charge row processing, equality comparisons and sorting. MERGE target lookups and window
+frame visits share this counter. A separate statement-wide cap of 1,000,000 visits applies to
+frame recomputation for registered aggregates or volatile arguments (CD05024). Engine
 creation throws ArgumentOutOfRangeException with ParamName StatementWorkBudget for a nonpositive value.
 The engine copies the option at construction. Exhaustion raises DatabaseException with CD05020
 (no assigned SQLSTATE), before the next evaluation, and rolls back statement writes.
@@ -50,6 +54,8 @@ The engine copies the option at construction. Exhaustion raises DatabaseExceptio
 Adapted from `DocumentCorrelatedSubqueryTests.Create_WorkBudget_ShouldValidateAndSnapshotOptionAsync`:
 
 ```csharp
+using Assimalign.Cohesion.Database.Documents;
+
 var options = new DocumentDatabaseEngineOptions { StatementWorkBudget = 16 };
 await using var engine = DocumentDatabaseEngine.Create("frozen-work", options);
 options.StatementWorkBudget = 32;
@@ -87,3 +93,9 @@ See [RETURNING](../../../../database/document/language/clauses/returning.md).
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/DocumentDatabaseEngine.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentReturningBudgetTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentStatementMemoryTests.cs` and `DocumentQueryTests.Aggregates.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentMergeBudgetTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameBudgetTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameWorkTests.cs`.

@@ -24,7 +24,12 @@ Create resolves the exact descriptor; unknown names and unavailable versions rai
 with UnknownAnalyzer or AnalyzerVersionMismatch. A null descriptor or text throws
 ArgumentNullException; an invalid weight throws ArgumentOutOfRangeException. Analyze accepts
 empty text, tokenizes/folds deterministically and returns an immutable vector. Invalid Unicode
-or excessive payload raises TextException. Stop words leave gaps; see the design for byte cutoffs.
+or excessive payload raises TextException. Stop words leave gaps.
+
+Use the same analyzer with the [query readers](text-query.md) to apply the same tokenization,
+folding and stemming to the search terms. Queries retain repeated terms in input order, before
+a vector merges their positions. English stemming follows the Snowball English algorithm
+distributed with PostgreSQL REL_17_11.
 
 ## Related reference
 
@@ -33,3 +38,7 @@ or excessive payload raises TextException. Stop words leave gaps; see the design
 ## Sources
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/TextAnalyzer.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/TextAnalysis.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/TextQueryParser.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/src/Internal/Porter2Stemmer.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Types.Text/docs/SNOWBALL_LICENSE.txt`.

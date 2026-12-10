@@ -126,10 +126,9 @@ table atomically. Once it is published, a snapshot taken before the builder tran
 sees the new table empty; a snapshot taken after that commit sees every row. No snapshot sees a
 partial build. Source reads use one statement snapshot.
 
-Every eligible CTAS source output can spill at its previous admission boundary, including
-unordered sources, ordered index scans (primary or secondary), nested SELECTs, hash-aggregation output, partitioned
-windows and set operations. A spilled source streams into existing 64-row copy brackets and
-is disposed before commit/publication. It is internal and consumes no client-result slot.
+Eligible CTAS sources can spill on a memory refusal, including an oversized window partition.
+Unpartitioned windows require a catalog that permits indexed partitions. A spilled source streams
+into 64-row copy brackets and closes before publication. It consumes no client-result slot.
 WITH NO DATA executes no sort and creates no temp files. See [spill rules and limits](../../performance.md#root-sort-spilling).
 
 Fitting sources/copies retain their original charges and outcome. After a copy reservation
@@ -207,6 +206,8 @@ row. `CREATE TABLE bad (n) AS SELECT 1,2;` instead reports CS03068 and creates n
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Spill.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.TableAs.cs`.
 - **Declared CTAS refusal and resume** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlJointTypeMigrationTests.BatchIntegration.cs`.
 - **CTAS implementation and tests** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Planning/SqlPlanner.TableAs.cs`, `src/Internal/Execution/SqlPlanExecutor.TableAs.cs` and `tests/SqlCreateTableAsTests*.cs` in the same project.
 - **Dialect contract** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/DIALECT.md`

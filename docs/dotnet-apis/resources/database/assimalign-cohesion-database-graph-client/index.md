@@ -2,7 +2,10 @@
 
 `Assimalign.Cohesion.Database.Graph.Client` is the pooled, transport-independent client for `GraphDatabaseServer`.
 
-> **Status:** Partial.
+> **Status:** Partial. Scalar writes use Execute. Path queries require a read-only statement.
+
+Writing CALL results include an affected count. A terminal unit CALL returns its affected count
+through `ExecuteAsync`. See [CALL](../../../../database/graph/language/clauses/next.md#inline-call-subqueries).
 
 ## Contract dependencies and client errors
 
@@ -87,6 +90,7 @@ Supply an `IDuplexConnectionFactory` through `GraphClientOptions.ConnectionFacto
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.
 - **Current project boundaries** — `cohesion/resources/Database/README.md`.
 - **Build guard** — `cohesion/resources/Database/Directory.Build.targets`.
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/docs/OVERVIEW.md`.

@@ -67,7 +67,7 @@ collation transforms count; entry-reference and writer-stamp tiebreakers are sep
   layer's `OpenPageForWrite`/`AllocatePageForWrite` — before-images at first touch,
   after-images at commit. That is the whole crash story: a crash mid-split reverts
   to the consistent pre-transaction tree; committed splits replay from the journal
-  (the crash suites prove both). `IStorageTransactionSource` is how the engine
+  (the crash suites prove both). `BTreeIndexManagerOptions.TransactionSource` is how the engine
   pairs logical transaction contexts with their storage transactions.
 - **MVCC entries, tombstone deletes.** Leaf entries carry writer and deleter
   sequence stamps; reads filter through the caller's snapshot (writer visible,
@@ -86,9 +86,9 @@ collation transforms count; entry-reference and writer-stamp tiebreakers are sep
   latch is held across awaits and readers never see a torn structure. Lock
   coupling / latch-per-node is a measured-need follow-up.
 - **Directory persistence belongs to the catalog.** The manager keeps an in-memory
-  directory and exports `BTreeIndexRegistration`s (`IIndexRegistry`); the model
-  catalog persists them and re-attaches on open (`ExistingIndexes`). `Root` splits
-  change the root page id — catalogs re-export at their persistence points.
+  directory and exports `BTreeIndexRegistration`s (`BTreeIndexManager.ExportRegistrations`); the model
+  catalog persists them and re-attaches on open (`ExistingIndexes`). The root page id stays fixed
+  through splits. Registrations change when index DDL changes the directory.
   Dropping an index is a directory operation; its pages await vacuum.
 
 ## Leaf split policy
@@ -134,17 +134,17 @@ See [insert and physical replacement](b-tree-index.md#leaf-payloads) and
 
 ## Transactional binding
 
-`IIndex` mutations take an `ITransactionContext` — index entries are stamped and become visible
+`BTreeIndex` mutations take a `TransactionContext` — index entries are stamped and become visible
 under the same MVCC rules as the data they reference. Physical writer-zero payload replacement
 is unversioned but still belongs to a storage transaction; rollback restores its bytes. Recovery
 replays index changes from the same WAL as data changes. Unique enforcement
-happens at insert against the *visible* state (a unique violation with an in-flight competing writer
+happens at insert against the *latest* state (a unique violation with an in-flight competing writer
 resolves through the lock manager, not the index).
 
 ### The maintenance surfaces (model-engine consumers)
 
 The SQL engine's index adoption (#912) added a small family of operations that deliberately take the
-**physical bracket** (`IStorageTransaction`) instead of a transaction context — they run where no
+**physical bracket** (`StorageTransaction`) instead of a transaction context — they run where no
 statement bracket exists:
 
 - **`InsertVersionAsync(bracket, key, reference, writer, deleter)`** — the
@@ -158,7 +158,7 @@ statement bracket exists:
   verify the recorded stamp before acting, so replays and stale ledgers no-op.
   Physical removal drops only the directory slot; the entry bytes stay orphaned
   in the node until a split rebuilds it (bounded space for a rare path).
-- **`IIndexManager.PurgeWritersAsync(bracket, writers)`** — the open-time
+- **`BTreeIndexManager.PurgeWritersAsync(bracket, writers)`** — the open-time
   recovery obligation: one walk per tree removes every unproven writer's
   entries and clears their tombstones (the in-memory undo ledger died with the
   process; snapshots have no commit-log awareness, so unproven stamps must not
@@ -174,12 +174,11 @@ statement bracket exists:
 
 ### Shared record-version undo binding (#918)
 
-`RecordVersionIndex` implements the new `Database.Transactions.IRecordVersionIndex` contract by
-forwarding encoded key bytes to the existing `IIndex.EraseAsync` and `ClearDeleterAsync` operations.
+`BTreeRecordVersionIndex` derives from `Database.Transactions.RecordVersionIndex` and forwards
+encoded key bytes to the existing `BTreeIndex.EraseAsync` and `ClearDeleterAsync` operations.
 Engines supply this bridge to the shared `RecordSpaceVersionStore` ledger. `Index` key construction
-and stamp verification remain in Indexing; Transactions needs no Indexing or area-root reference,
-and the existing `IIndex` and `IStorageTransactionSource` interfaces are unchanged. `Open`-time index
-scrubbing still uses `IIndexManager.PurgeWritersAsync` between the coordinator's record scrub and
+and stamp verification remain in Indexing; Transactions needs no Indexing or area-root reference. `Open`-time index
+scrubbing still uses `BTreeIndexManager.PurgeWritersAsync` between the coordinator's record scrub and
 its final checkpoint.
 
 ## `Entry` references are opaque `ulong`s
@@ -216,7 +215,7 @@ See [model mappings](../../../../database/overview.md#engine-failure-diagnostics
 
 ## Relationship to `Database.Storage`
 
-`Database.Storage` provides the *physical* substrate through `IStoragePageManager` — index pages
+`Database.Storage` provides the *physical* substrate through `StoragePageManager` — index pages
 (`PageType.Index`) are allocated, pinned, and flushed like any other page and live in the same
 storage files. This project is the *logical* layer: structures, keys, cursors, uniqueness. The
 B+Tree implementation binds the two. (An earlier string-based `IStorageIndexManager` stub in

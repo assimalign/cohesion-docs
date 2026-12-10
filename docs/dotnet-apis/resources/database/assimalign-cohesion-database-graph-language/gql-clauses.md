@@ -59,6 +59,9 @@ The constant adds no exceptions. Malformed syntax uses CG00002 and invalid group
 CG05001. These grouping codes have no assigned SQLSTATE.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.GroupBy)); // True
 ```
 
@@ -70,11 +73,13 @@ GqlForStage; WITH/RETURN share GqlReturnStage. NEXT marks a segment boundary. Th
 add no exceptions. [Composition](../../../../database/graph/language/clauses/next.md) documents
 scope, NULL handling and diagnostics; standalone ordering/page stages remain CK00001.
 
-Call is enabled for read-only inline bodies with RETURN, including OPTIONAL CALL and omitted,
-named, all or empty imports. It produces [GqlCallStage](gql-call-stage.md). Named procedures and
-writing/unit bodies retain CK00001; see [CALL](../../../../database/graph/language/clauses/next.md#inline-call-subqueries).
+The Call constant enables returning and unit [GqlCallStage](gql-call-stage.md) bodies, including
+nested writes. Named procedure calls use CK00001. See [CALL](../../../../database/graph/language/clauses/next.md#inline-call-subqueries).
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Let)); // True
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Unwind)); // True
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Next)); // True
@@ -92,6 +97,9 @@ constant adds no exceptions. Parsing produces [GqlMergeStage](gql-merge-stage.md
 diagnostics are described by [MERGE](../../../../database/graph/language/statements/merge.md).
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Merge)); // True
 ```
 
@@ -110,6 +118,9 @@ They parse into [GqlReduceExpression](gql-reduce-expression.md) and
 [GqlListPredicateKind](gql-list-predicate-kind.md) selecting all/any/none/single.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Reduce)); // True
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.ListPredicate)); // True
 ```
@@ -132,6 +143,9 @@ unbounded WALK even with LIMIT still use CK00001. PathSelector is enabled and ad
 [selectors](gql-path-selector.md) and inline WHERE execution under statement budgets.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.PathMode)); // True
 ```
 
@@ -146,5 +160,6 @@ and shared work/memory budgets. Reading the constants adds no exceptions.
 
 ## Sources
 
-- **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/Assembly/Assimalign.Cohesion.Database.Graph.Language/OVERVIEW.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlClauses.cs`.

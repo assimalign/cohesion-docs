@@ -1,5 +1,7 @@
 # GraphQueryRequest
 
+Requests graph rows or a mutation count from parsed or typed GQL.
+
 Namespace: `Assimalign.Cohesion.Database.Graph`.
 
 ## Signature
@@ -25,6 +27,11 @@ column names fail CG01015 before reads/writes, including empty matches and EXPLA
 is assigned. Only the wire Execute exchange accepts scalar and negotiated composite columns: it rejects entity
 results before reads or mutation and directs callers to ExecutePaths. EXPLAIN remains scalar.
 
+A returning writing CALL can project values after each invocation's writes. A terminal unit CALL
+runs its mutations and completes with an affected count and no result set. Enclosing all
+invocations in one statement makes their writes atomic. See
+[writing and unit bodies](../../../../database/graph/language/clauses/next.md#writing-and-unit-bodies).
+
 Null statements throw ArgumentNullException. FromGql rejects blank text with ArgumentException,
 parser errors with DatabaseParseException carrying complete diagnostics, and exhausted parsing
 stack with DatabaseException CG05008 (SQLSTATE 54001). A graph session accepts both leaves via
@@ -39,6 +46,10 @@ path payloads are unchanged. Unused values remain ignored by engine planning.
 ## Example
 
 ```csharp
+using System.Collections.Generic;
+using System.Threading;
+using Assimalign.Cohesion.Database.Graph;
+
 var request = GraphQueryRequest.FromGql(
     "MATCH (n:P {name:$name}) RETURN n.name",
     new Dictionary<string, object?> { ["name"] = "Ada" });
@@ -82,6 +93,11 @@ The warning preserves rows and transaction state. See [property visibility and e
 Adapted from GqlUnknownPropertyWarningTests, on a fresh database session:
 
 ```csharp
+using System;
+using System.Threading;
+using Assimalign.Cohesion.Database.Execution;
+using Assimalign.Cohesion.Database.Graph;
+
 await session.ExecuteAsync("INSERT (:Keep {name:'k'})", cancellationToken: CancellationToken.None);
 var request = GraphQueryRequest.FromGql("MATCH (n:Keep) RETURN n.never_seen");
 await using var result = (DatabaseResultSet)await session.ExecuteAsync(request, CancellationToken.None);
@@ -101,3 +117,5 @@ the same warning through negotiated diagnostics, without a new public member or 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/GraphQueryRequest.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphParameterTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphReturnTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphPlanExecutor.Call.cs`.

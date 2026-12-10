@@ -49,6 +49,12 @@ outer statement's multi-version concurrency control (MVCC) snapshot and transact
 System-relation children use the same statement catalog snapshot. Type and collation survive
 materialization, including empty and null scalar results.
 
+An eligible membership child or vector can spill when its memory reservation fails. An independent
+child is evaluated once and its index can serve repeated probes. A correlated child can spill for
+the current outer row. `IN` and `NOT IN` compare candidates under the resolved SQL collation and
+preserve the NULL and empty-set results above. The encoded-row limit is 16,384 bytes.
+See [membership subquery memory](../../performance.md#membership-subqueries).
+
 Eligible unordered, non-DISTINCT SELECT or join bodies retain at most two result rows for EXISTS
 and scalar queries, while evaluating every projection the ordinary body would reach. EXISTS
 stops reading the completed result after its first row; a scalar query reports cardinality on
@@ -190,6 +196,8 @@ dependency and remains at the child's level when the surrounding query is otherw
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Membership.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlMembershipVector.cs`.
 - **Correlation, scope, groups and DML** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSubqueryExecutionTests.Correlation.cs`.
 - **Aggregate levels** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSubqueryExecutionTests.Regression.cs`.
 

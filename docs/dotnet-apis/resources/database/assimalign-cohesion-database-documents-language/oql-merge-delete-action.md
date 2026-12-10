@@ -19,12 +19,17 @@ public sealed record OqlMergeDeleteAction
 Construction stores the optional predicate without executing or validating it. Predicate=null
 means no action filter. A supplied filter sees both matched target and source; EXPLAIN retains
 it as a residual after key matching. This has the same Predicate shape as UPDATE and INSERT
-actions. MERGE execution is not available yet and refuses CD05022. See
-[MERGE planning](../../../../database/document/language/statements/index.md#merge-planning).
+actions. A selected delete returns the original image when RETURNING is requested.
+Selecting an update and a delete for the same target fails with CD01046. See
+[MERGE](../../../../database/document/language/statements/merge.md).
 
 ## Example
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var delete = new OqlMergeDeleteAction();
 Console.WriteLine(delete.Predicate is null); // True
 ```
@@ -36,3 +41,4 @@ Console.WriteLine(delete.Predicate is null); // True
 ## Sources
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlMergeDeleteAction.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.

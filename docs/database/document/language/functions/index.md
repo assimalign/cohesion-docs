@@ -1,13 +1,12 @@
 # Functions
 
-OQL implements 34 SQL++ scalar functions, eleven native aggregate names, eight ranking/navigation
-windows and META over document expressions.
+OQL supplies scalar functions, aggregates, window functions and document metadata access.
 
 ## Function reference
 
 - **Aggregates** — [COUNT, SUM, AVG, MIN, MAX, ARRAY_AGG, Boolean and sample statistics functions](aggregate-functions.md), with ALL/DISTINCT.
 - **Scalars** — [String, numeric, date, type, array and conditional functions](scalar-functions.md).
-- **Windows** — [Eight ranking/navigation functions](../statements/select.md#windows) require OVER.
+- **Windows** — [Twelve window-only functions](../statements/select.md#windows) require OVER. Native and registered aggregates also accept it.
 
 Each native aggregate takes one argument, and only native `COUNT` accepts `*`. Function names are
 case-insensitive. The Documents planner and executor validate placement, grouping, and values.
@@ -40,7 +39,7 @@ trusted code and must not reenter the engine.
 
 Registration now reserves ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG,
 LEAD, FIRST_VALUE, LAST_VALUE, NTH_VALUE and RATIO_TO_REPORT. DocumentFunctionCollection.Add
-throws ArgumentException for those twelve names before build, including the four deferred names.
+throws ArgumentException for those twelve names before build.
 
 ## See also
 
@@ -51,3 +50,6 @@ throws ArgumentException for those twelve names before build, including the four
 ## Sources
 
 - **Function contract** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/docs/DESIGN.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlFunctions.cs`.

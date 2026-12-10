@@ -1,8 +1,8 @@
 # Diagnostics
 
-Documents uses `CD` across syntax, binding, value, schema, transaction, execution, storage, protocol and lifecycle categories. See the [code scheme and registry](../../error-codes.md).
-
 OQL reports coded parser, planner and execution failures with available source locations.
+
+See the [code scheme and registry](../../error-codes.md) for shared codes and assignments.
 
 ## Parser codes
 
@@ -16,7 +16,7 @@ OQL reports coded parser, planner and execution failures with available source l
 | `CD00005` | More than 128 recursive expression parse levels |
 | `CD00006` | Invalid function arity or star operand; only COUNT accepts star |
 | `CD00007` | Invalid LIMIT/OFFSET count at its operand, during parsing or planning; NULL is invalid |
-| `CD00008` | Unknown function name; span covers its name after arguments are parsed |
+| `CD00008` | Unknown function name; with OVER, the name takes precedence over invalid window modifiers |
 | `CD00010` | Duplicate name in one FROM/UNNEST or quantifier binding list; span covers the repeated name or inferred final path step |
 | `CD00009` | Index exceeds 32 key paths; located at the 33rd path |
 | `CD00011` | ALL/DISTINCT on a scalar call or star, including COUNT(ALL *) and COUNT(DISTINCT *) |
@@ -64,10 +64,20 @@ rather than being rounded by the parser.
 | `CD01043` | Invalid copied partition/order clause or direct OVER name/specification shape | — |
 | `CD01044` | Window in an invalid position or window-only function without OVER | — |
 | `CD01045` | Window nested in another window's arguments or keys | — |
-| `CD05018` | Retained SELECT/group/window keys/navigation/results, ordered candidates, wrappers, aggregates, projection/order/compound state, DML pending buffers, RETURNING or index-build workspace exceeds StatementMemoryBudget; pending-buffer exhaustion precedes writes | — |
+| `CD01046` | MERGE selected more than one update or delete for one target | — |
+| `CD01047` | Written frame bound categories are incompatible | — |
+| `CD01048` | Explicit frame lacks ORDER BY after resolving named windows | — |
+| `CD01049` | Ranking or navigation function received an explicit frame | — |
+| `CD01050` | FROM FIRST or FROM LAST requires NTH_VALUE | — |
+| `CD01051` | Function does not accept RESPECT NULLS or IGNORE NULLS | — |
+| `CD01052` | OVER requires an aggregate or window function | — |
+| `CD01053` | Copied named window already has a frame | — |
+| `CD05018` | Retained MERGE actions/images, frame state, null-treatment inputs, SELECT/group/window keys/navigation/results, ordered candidates, wrappers, aggregates, projection/order/compound state, DML pending buffers, RETURNING or index-build workspace exceeds StatementMemoryBudget; pending-buffer exhaustion precedes writes | — |
 | `CD05019` | Serialized RETURNING value exceeds 256 levels, including a named wrapper; inside the transaction | — |
 | `CD05021` | Planning, EXPLAIN or evaluation needs more execution stack than the thread has left; statement fails and the session stays open, including over TCP | — |
-| `CD05022` | MERGE execution is not available yet; EXPLAIN remains available | — |
+| `CD05022` | Retired identifier for the former MERGE execution refusal | — |
+| `CD05023` | MERGE selected more than one insert for a destination key | — |
+| `CD05024` | Recomputing frames for callback aggregates or volatile arguments exceeds 1,000,000 input visits in a statement | — |
 | `CD02016` | Invalid UPDATE target, root replacement, UNSET ending in an index, incompatible traversal, missing array or out-of-range index | — |
 | `CD01017` | Duplicate or prefix-overlapping UPDATE targets after alias normalization, including SET/UNSET overlap | — |
 | `CD02018` | Patched UPDATE JSON is invalid or exceeds storage depth 128 | — |
@@ -295,7 +305,7 @@ Generated star wrappers count toward CD05015's projection depth.
 
 | Code | Meaning and trigger | SQLSTATE |
 | --- | --- | --- |
-| CD05020 | Shared expression/lookup/set-operation/window work budget exhausted across subqueries, expression sources, key joins and compounds, including cache hits and window comparisons; statement writes roll back | — |
+| CD05020 | Shared expression/lookup/set-operation/window work budget exhausted across subqueries, expression sources, key joins and compounds, including MERGE target lookups, cache hits, window comparisons and frame visits; statement writes roll back | — |
 
 ## OQL key joins and NEST
 
@@ -336,6 +346,7 @@ disposal before that fence.
 - **Stack refusal and session recovery** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentCompoundRegressionTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentStackWireTests.cs`.
 - **Disposal precedence** — `cohesion/resources/Database/Assimalign.Cohesion.Database/tests/SavepointSeamTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/SavepointFixTests.cs`.
 - **Named controls and recovery** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/NamedSavepointTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/SavepointFailureWireTests.cs`.
+- **Diagnostic registry** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md`.
 - **Batch 14** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md` at `c3dc498bf`, checked against the batch-14 code and tests.
 
 - **Batch 13** — `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md` at `4ef359bad`, checked against `DocumentCorrelatedSubqueryTests.cs` and `DocumentDmlSubqueryTests.cs`.
@@ -350,3 +361,12 @@ disposal before that fence.
 - **Carriers** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/OqlDiagnosticTests.cs` and `OqlDiagnosticsFixPassTests.cs` in the same directory.
 - **Numbers and duplicate keys** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentInsertTests.cs`.
 - **Failures** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Protocol/src/DocumentProtocolFailureMessage.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryParser.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/Properties/ErrorMessages.resx`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Properties/ErrorMessages.resx`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentAggregateMemory.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameStageTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentMergeExecutionTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.

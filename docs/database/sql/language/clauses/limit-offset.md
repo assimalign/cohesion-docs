@@ -60,6 +60,12 @@ before pagination. These rules also apply to FETCH and TOP. Results still materi
 delivery. Requested counts never determine an initial allocation size; a sum beyond Int64.MaxValue
 saturates without wrapping.
 
+For a blocking query over a recursive CTE, grouping, window evaluation and set operations apply
+the same count expressions as the corresponding query over a table. The executor evaluates the
+counts once for each execution of that query, including each reached correlated invocation.
+Columns from outer rows are out of scope in the counts. A negative count raises `CS02018`
+at the count expression. A small limit cannot bound memory used to complete a blocking input.
+
 ## Diagnostics
 
 | Code | Meaning and trigger |
@@ -113,6 +119,9 @@ upgrade path. Compiled schema format remains version 12.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.RecursiveQueries.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlRecursiveBlockingLimitTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlRecursiveBlockingLimitContextTests.cs`.
 - **Early stop, retention and boundary counts** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlBoundedExecutionTests.cs` and `SqlBoundedSelectionRegressionTests.cs` in the same directory.
 - **Dialect contract** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/DIALECT.md`
 - **Paging parser** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/tests/SqlPagingParserTests.cs`

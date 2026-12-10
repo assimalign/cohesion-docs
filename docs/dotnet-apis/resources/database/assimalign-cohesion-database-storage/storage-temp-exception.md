@@ -28,7 +28,7 @@ Code is the stable identity, separate from the unprefixed message. There is no p
 | CK05001 | Engine physical-byte quota exceeded |
 | CK05002 | Statement physical-byte quota exceeded |
 | CK05003 | Next page crosses the free-space floor |
-| CK05004 | Page/record validation or join directory hash check failed, or the reader previously failed |
+| CK05004 | Page, record or join directory integrity failure, a read after seeking inside a record or its length prefix, or reuse of a failed reader |
 | CK05005 | Temporary storage unavailable, including lease, volume and file I/O failures |
 | CK05006 | Encoded sort record exceeds its declared maximum |
 
@@ -43,5 +43,6 @@ as located statement/delivery errors, including permitted CTAS source roots; an 
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/StorageTempRunReader.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Storage/src/Exceptions/StorageTempException.cs`.
 

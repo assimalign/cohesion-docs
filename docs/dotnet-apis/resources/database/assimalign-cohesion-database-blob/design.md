@@ -142,7 +142,7 @@ offsets in the storage document.
 
 ## Atomic publication and recovery
 
-An upload holds one logical `ITransactionContext`. Each full chunk applies in a small physical
+An upload holds one logical `TransactionContext`. Each full chunk applies in a small physical
 statement bracket through `TransactionCoordinator.ApplyStatementAsync`; each created record is
 tracked by the shared version store. The stream holds one chunk buffer, not the object. `Flush` can
 persist chunks while leaving them unpublished. Successful disposal finishes the last chunk,
@@ -174,10 +174,9 @@ the real append/durability outcome. Automatic commit takes over after execution 
 execution and lock waits remain cancellable. A dead wire connection can still lose the result.
 See [the shared boundary](../assimalign-cohesion-database-transactions/transaction-coordinator.md#commit-and-rollback).
 
-The existing `IDatabaseSession.Database` seam returns a session-bound `IBlobDatabase` facade. It
-does not add a session parameter to the settled Blob interfaces. Containers from that view use the
-same coordinator and explicit transaction. Direct engine database instances and their containers
-instead use automatic transactions. Session disposal invalidates bound containers and streams.
+`BlobDatabaseSession.Database` returns the engine's `BlobDatabase`. Create or obtain containers
+through the session. Their operations use its active explicit transaction or an automatic
+transaction when none is open. Session disposal invalidates bound containers and streams.
 Snapshot and ReadCommitted isolation are supported; unsupported isolation is rejected rather than
 weakened. `Read` operations pin the selected snapshot until stream disposal. An explicit ReadCommitted
 operation also retains a fixed snapshot pin so an earlier writer committing during download cannot
@@ -202,15 +201,13 @@ directly save a Schema marker through the catalog.
 
 ### Container ownership discovery (C2)
 
-`IBlobDatabase.GetContainersAsync`, `IBlobContainer.GetBlobsAsync`, and
-`IBlobContainer.GetPropertiesAsync` already provide object discovery. Ownership is the only
-additional surface: the `IBlobContainer.GetOwnershipAsync()` extension reads a read-only property
-bag containing `OWNER` (`DatabaseObjectOwner.Adhoc` or `DatabaseObjectOwner.Schema`) and
+`BlobDatabaseSession.GetContainersAsync`, `BlobContainer.GetBlobsAsync`, and
+`BlobContainer.GetPropertiesAsync` provide object discovery. `BlobContainer.GetOwnershipAsync()`
+returns a read-only property bag containing `OWNER` (`DatabaseObjectOwner.Adhoc` or `DatabaseObjectOwner.Schema`) and
 `OWNING_SCHEMA` (the compiled schema name, or null). These names and meanings match SQL's
-`COHESION_SCHEMA.OBJECT_OWNERSHIP`; the existing container handle supplies the object identity. No
-public interface changes, replacement listing API, or Blob statement language are introduced.
+`COHESION_SCHEMA.OBJECT_OWNERSHIP`; the existing container handle supplies the object identity.
 
-The extension reads the container's current catalog version through the same operation snapshot as
+The method reads the container's current catalog version through the same operation snapshot as
 blob reads. Explicit Snapshot transactions retain their visibility; ReadCommitted operations read
 fresh metadata. Automatic operations read current committed metadata. Results are detached read-only
 dictionaries, never stored metadata copies that require synchronization. Mutation through
@@ -220,9 +217,7 @@ write operation.
 
 Ownership remains scoped to the handle's database and session. The stable container id is checked
 before reading, so a dropped and recreated container cannot be inspected through a stale handle;
-disposed sessions and canceled operations retain their ordinary diagnostics. An external
-`IBlobContainer` implementation that does not support this engine extension receives
-`DatabaseException` with "This blob container does not support ownership discovery."
+disposed sessions and canceled operations retain their ordinary diagnostics.
 
 The Shouldly suites cover chunk boundaries, empty objects, replacements, metadata/prefix listing,
 page and content CRC, snapshots, rollback, stale writers, cancellation, ownership, logical database
@@ -353,10 +348,10 @@ partial destination through successful stream disposal. Connection closure also 
 waiting for acknowledgement. Callers should supply cancellation deadlines.
 
 `BlobProtocolTransfer` owns only the content sequence. It neither authenticates nor dispatches
-requests, commits destination storage, sends the final publication acknowledgement, closes the
+requests, commits destination storage, sends the final upload acknowledgement, closes the
 channel, or disposes caller streams. `ReceiveAsync` returns the content type and verified actual
-length, replacing an initially unknown length. Reader/writer overloads consume the shared
-`IDatabaseProtocolExchange` frame endpoints without requiring ownership of its `ProtocolChannel`. The
+length, replacing an initially unknown length. Reader/writer overloads accept the shared
+`ProtocolFrameReader` and `ProtocolFrameWriter` endpoints. The
 overload accepting pre-read metadata resumes immediately after a validated TransferStart; the server
 uses it to open storage with the declared content type before accepting content. The caller must
 retain exclusive access throughout and discard the exchange after failure. No concrete transport is
@@ -384,13 +379,14 @@ follows the SQL/Graph per-model server placement rather than depending on a shar
 implementation. The engine stays owned by the composition root. Start binds the listener; a bind
 failure attempts listener cleanup and is terminal. Stop and disposal are idempotent; restart
 requires a fresh server and listener. The server context exposes the engine and a point-in-time
-active-session snapshot. Non-running `EngineState` rejects startup, handshakes, newly accepted
-connections, and new object operations with an unavailable response where possible.
+active-session snapshot. Engine disposal or an engine-wide failure rejects startup, handshakes,
+newly accepted connections, and new object operations with an unavailable response where possible.
+A worker failure confined to one database refuses handshakes and exchanges for that database.
 
 A connection must finish startup and authentication within AuthenticationTimeout. The configured
 authenticator receives the selected database, claimed principal and opaque evidence. Only after
-successful authentication does the server create an engine session. All request handlers access
-`(IBlobDatabase)session.Database`; request payloads cannot switch databases, create/drop them, or
+successful authentication does the server create an engine session. Request handlers obtain
+containers from that `BlobDatabaseSession`. Request payloads cannot switch databases, create/drop them, or
 address another engine. MaxSessions includes connections awaiting authentication. Over-limit
 connections receive Unavailable without becoming sessions. Rejection work is tracked and drained; a
 rejection write uses the configured ShutdownDrainTimeout and aborts on hard shutdown.
@@ -443,40 +439,33 @@ automatic envelopes are committed/disposed by the server. See [host transactions
 
 The owner-approved `Database` hosting composition
 (`cohesion/docs/programs/DATABASE_HOSTING_DESIGN.md`) is implemented as
-`AddBlob((context, engine) => ...)` on `IDatabaseApplicationBuilder`. This replaces
-`AddBlobDatabase`. The model callback runs during application `Build` and receives an
-`IBlobDatabaseEngineBuilder`. It configures the complete option set, including
-`FileSystemPath? RootPath`, durability, storage strategy, identity and worker intervals; it neither
-binds configuration nor accesses a service container. Retained builder options and factories reject
-mutation after the first engine `Build` attempt.
+`AddBlob(name, engine => ...)` on `IDatabaseApplicationBuilder`. This replaces
+`AddBlobDatabase`. The model callback runs during application `Build` and receives a
+`BlobDatabaseEngineBuilder`. Its options include `FileSystemPath? RootPath`, durability and worker
+intervals. The first build attempt freezes composition and takes a snapshot of the options.
 
 `AddWorker` and `AddServer` take factories whose engine argument exists before the factory runs. The
-engine schedules custom workers through the common `IDatabaseEngineWorker.Run` contract; this is the
-concrete generic consumer that earns `IDatabaseEngineBuilder`. There are no additional strongly
-typed factory overloads: a model-specific factory can cast its argument, while ordinary workers
-remain portable across models. The engine owns successful factory products and cleans them up on
+factory argument is a `BlobDatabaseEngine`. A worker factory returns a `DatabaseEngineWorker`, and
+a server factory returns a `DatabaseServer`. The engine owns successful factory products and cleans them up on
 subsequent construction failure. Nested servers must front that exact engine. The application
 snapshots each engine's Servers for start/stop; disposing the engine disposes its servers and custom
 workers.
 
-`BlobDatabaseEngine.Create(options)` remains the standalone entry point. `Application` factory
+`BlobDatabaseEngine.Create(name, options)` remains the standalone entry point. `Application` factory
 registrations are application-owned; instance registrations remain caller-owned, including their
 nested components. All four named database operations now take `DatabaseName`, with the existing
 implicit string conversion preserving ordinary literal call sites. Empty/default names are rejected.
 
-The explicit requirement for StorageStrategy supersedes the draft's statement that this model lacks
-a storage injection parameter. `IBlobStorageStrategy` provides create/open/drop, existence and
+The engine's internal `BlobStorageStrategy` provides create/open/drop, existence and
 discovery using the existing `BlobStorage` product. It overrides RootPath without allocating default
 files; returned storage is engine-owned and the strategy itself is borrowed. Durability is supplied
 explicitly, and opening must defer checkpointing until engine recovery. Default file/memory
 selection remains unchanged.
 
-`BlobDatabaseEngine.CreateBuilder()` exposes the model builder for the concrete hosting builder's
+`BlobDatabaseEngine.CreateBuilder(name)` exposes the model builder for the concrete hosting builder's
 `AddEngine(name, build => ...)` overload. The consumer assigns resolved configuration/service
 values, registers nested server/worker factories, and returns `Build()`; the model package still
-never sees DI. There is no generic production orchestration over `IDatabaseEngineBuilder`; the base
-contract supports model-agnostic worker composition, demonstrated by tests exercising the public
-factory through that base interface.
+never sees DI.
 
 ## Connection contracts
 
@@ -572,6 +561,8 @@ missing sidecars without writing replacements; declared databases cannot be drop
 On a fresh in-memory engine:
 
 ```csharp
+using Assimalign.Cohesion.Database.Blob;
+
 await using var engine = BlobDatabaseEngine.Create("sales-engine", new());
 var database = await engine.CreateDatabaseAsync("sales");
 await database.DisposeAsync();
@@ -612,6 +603,10 @@ ordinary .NET types. See [upload behavior](../../../../database/blob/operations.
 With an existing database/session, this follows ChildRootFailureTests:
 
 ```csharp
+using System;
+using System.Threading;
+using Assimalign.Cohesion.Database;
+
 var files = await session.CreateContainerAsync("files", CancellationToken.None);
 var transaction = await session.BeginTransactionAsync(cancellationToken: CancellationToken.None);
 var upload = await files.OpenWriteAsync("one", cancellationToken: CancellationToken.None);

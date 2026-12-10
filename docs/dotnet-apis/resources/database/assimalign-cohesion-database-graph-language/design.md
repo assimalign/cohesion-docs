@@ -58,10 +58,11 @@ logical database.
 
 ## Parser and expression tree
 
-Read-only inline CALL uses [GqlCallStage](gql-call-stage.md): Body, Imports, ImportAll and Optional.
-Null Imports records an omitted scope; an empty list records (). The parser retains writing/unit
-bodies for the planner's read-only admission check, which refuses them with CK00001. Named
-procedures remain refused even though the profile admits inline CALL. The scanner visits each
+[GqlCallStage](gql-call-stage.md) retains the body, imports and optional flag. Omitted scope and
+explicit empty scope stay distinct. The planner inspects writes inside nested CALL bodies and both
+composite operands through [GqlStage.ContainsWrites](gql-stage.md). A nonempty read-only body
+needs a final RETURN. A writing body may omit it. Named procedures remain refused even though the
+profile admits inline CALL. The scanner visits each
 braced body in fresh query context, preserving map/label/property identifiers. Rendering walks
 semantic children; nested operands retain the captured statement source without overlapping
 substrings. See [CALL scope and execution](../../../../database/graph/language/clauses/next.md#inline-call-subqueries).
@@ -109,7 +110,7 @@ COALESCE/NULLIF use case-abbreviation AST nodes rather than registry functions.
 | `LET`, `FILTER` | Ordered assignments; FILTER [WHERE] predicate | Adds names or keeps TRUE rows |
 | `FOR`, `UNWIND` | List expression and new variable | NULL gives zero rows; non-list CG02013; proven entity kinds retained |
 | `WITH`, `NEXT` | Intermediate projection or RETURN/write segment boundary | Eager materialization; WITH WHERE after paging; projected scope only carried forward |
-| `CALL` | Read-only inline query with RETURN and omitted, named, all or empty imports | Per-input Apply; OPTIONAL CALL NULL-extends empty invocations |
+| `CALL` | Returning or unit body with omitted, named, all or empty imports | A returning body joins its outputs. A unit preserves each input once. |
 | `RETURN` | Value expressions with aliases, optional ALL/DISTINCT or named-binding star; standalone or after MATCH/insertion | Projects tuples; DISTINCT compares exact values and entity/path identities |
 | `GROUP BY` | RETURN names or equivalent expressions, including () | Same exact keys as implicit aggregation; grouping before projection |
 | `ORDER BY` | Keys with ASC/ASCENDING/DESC/DESCENDING and NULLS FIRST/LAST | Sorts projected rows/paths after DISTINCT; stable ties |
@@ -519,7 +520,8 @@ and frames use CG05032; ordinary operand/output/forwarding frames use CG05020. N
 | CG00016 | Mixed UNION distinct and UNION ALL modes within one tree | — |
 | CG01020 | Operand column names, order or count differ | — |
 | CG02017 | Proven or runtime result shapes are incompatible | — |
-| CG05029 | Modifying operand or stage in a composite pipeline | — |
+| CG05029 | Direct write outside a CALL in a composite pipeline | — |
+| CG05033 | Writing CALL in a composite operand or write combined with a composite inside CALL | — |
 | CG05030 | UNION duplicate-elimination state exceeds the shared memory grant | — |
 | CG05031 | Internal statement lookup unexpectedly lacks its key; original KeyNotFoundException is retained | — |
 | CG05032 | EXCEPT/INTERSECT retained frames, rows or hash state exceed the shared memory grant | — |
@@ -530,6 +532,8 @@ CLOSED/OPEN mode clauses remain CK00001.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlStage.cs`.
 - **Schema DDL** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Schema.cs` and `tests/GqlSchemaDdlParserTests.cs` in the same project.
 
 - **Composite grammar** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlSetQueryParserTests.cs`; execution follows `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphSetQueryTests.cs`.

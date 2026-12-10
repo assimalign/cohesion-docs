@@ -39,6 +39,11 @@ reached outer frame. All read the enclosing statement snapshot. The scalar opera
 once for a nonempty set and is skipped for an empty set. Comparison folding stops at a deciding
 result, but child projection evaluation is not guaranteed to stop early.
 
+When an eligible child or comparison vector exceeds the grant, equality forms such as `= ANY`
+and `<> ALL` use indexed probes. Ordered comparisons such as `> ALL` retain the needed extrema.
+A spill preserves the truth table above, including the empty-set result for a NULL operand.
+See [membership subquery memory](../../performance.md#membership-subqueries).
+
 Comparison uses the ordinary numeric, temporal, binary, CHAR and collation rules. Explicit left
 COLLATE overrides the child column's collation; otherwise the child contributes its declared
 collation, as for IN. Incompatible compared non-NULL values report CS02055 (42804).
@@ -93,6 +98,8 @@ The rows are `(1, FALSE)`, `(2, TRUE)` and `(3, FALSE)`.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlMembershipVector.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.MembershipRecursion.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSubqueryExecutionTests.Quantified.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Client/tests/SqlQuantifiedComparisonWireTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/tests/SqlQuantifiedComparisonParserTests.cs`.

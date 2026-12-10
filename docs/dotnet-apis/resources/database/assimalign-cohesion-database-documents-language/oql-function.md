@@ -31,14 +31,19 @@ NULL/MISSING propagation belongs to the evaluator. A negative index throws Argum
 It does not validate arity; variadic positions repeat the last declared kind. The planner rejects
 incompatible literals with CD05001; wrong-kind stored inputs produce NULL.
 
-WindowKind identifies ROW_NUMBER, RANK, DENSE_RANK, PERCENT_RANK, CUME_DIST, NTILE, LAG or
-LEAD; scalar/ordinary aggregate calls return None. Window calls require OVER. Ranking and
-NTILE results are Int64, distributions Decimal, navigation argument-dependent (ResultType Null).
+WindowKind identifies the twelve window-only functions. Scalar and aggregate metadata use None.
+ROW_NUMBER, RANK, DENSE_RANK and NTILE return Int64. PERCENT_RANK, CUME_DIST and RATIO_TO_REPORT
+return Decimal. LAG, LEAD, FIRST_VALUE, LAST_VALUE and NTH_VALUE have argument-dependent result
+types (ResultType Null).
 See [OqlWindowFunctionKind](oql-window-function-kind.md).
 
 ## Example
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var length = OqlFunctions.Find("length")!;
 Console.WriteLine(length.ResultType); // Int64
 Console.WriteLine(length.AcceptsArity(1)); // True
@@ -54,3 +59,4 @@ Console.WriteLine(length.AcceptsArgument(0, System.Text.Json.JsonValueKind.Numbe
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlFunction.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlFunctionTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlFunctions.cs`.

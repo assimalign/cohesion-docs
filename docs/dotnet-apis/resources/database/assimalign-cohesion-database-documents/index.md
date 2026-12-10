@@ -2,7 +2,7 @@
 
 `Assimalign.Cohesion.Database.Documents` implements named logical databases containing versioned UTF-8 JSON documents.
 
-> **Status:** Partial.
+> **Status:** Partial. MERGE and framed windows execute. Window state must fit the statement memory budget.
 
 Assembly: `Assimalign.Cohesion.Database.Documents.dll`. NuGet package: `Assimalign.Cohesion.Database.Documents`.
 
@@ -14,7 +14,8 @@ packages are retired. Wire contracts ship separately in [Documents.Protocol](../
 - **[DocumentIndexKey](document-index-key.md)** — Typed scalar or DISTINCT array projection.
 - **[DocumentIndexPredicate](document-index-predicate.md)** — Bounded element-relative WHEN tree.
 - **[DocumentIndexMetadata](document-index-metadata.md)** — Keys, IncludeMissing and array metadata shape.
-- **[DocumentDatabaseEngineOptions](document-database-engine-options.md)** — RETURNING retention budget and estimate.
+- **[DocumentDatabaseSession](document-database-session.md)** — Execute OQL mutations and window queries.
+- **[DocumentDatabaseEngineOptions](document-database-engine-options.md)** — Statement memory and work budgets for queries, MERGE and RETURNING.
 
 - **[DocumentFunctionContext](document-function-context.md)** — Database identity and statement cancellation.
 - **[DocumentArguments](document-arguments.md)** — Borrowed callback values.
@@ -121,3 +122,6 @@ through [DocumentValue](document-value.md).
 
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Assimalign.Cohesion.Database.Documents.csproj`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.

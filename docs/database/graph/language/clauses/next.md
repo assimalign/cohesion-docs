@@ -34,15 +34,16 @@ collect/UNWIND is permitted. Final lists of entities remain unsupported over the
 receive the preceding segment's complete projected binding table in isolated scopes. A NEXT
 inside parentheses stays in its operand. For example,
 `RETURN 1 AS x UNION ALL RETURN 2 AS x NEXT RETURN x*10 AS x` returns rows 10 and 20.
-Composite pipelines must be read-only (CG05029). Every operand is statically wire-admitted.
+Composite pipelines require read-only operands. A writing CALL raises `CG05033`. Other writes
+raise `CG05029`. Each operand is checked for wire output before execution.
 
 ## Inline CALL subqueries
 
 ```syntaxsql
-[ OPTIONAL ] CALL [ (variable [ , ...n ]) | (*) | () ] { read_only_query_with_RETURN }
+[ OPTIONAL ] CALL [ (variable [ , ...n ]) | (*) | () ] { query }
 ```
 
-CALL invokes its body once per incoming row and joins every returned row to that input.
+A returning CALL invokes its body once per incoming row and joins every returned row to that input.
 An empty invocation removes the input row. OPTIONAL CALL instead emits one row with NULL for
 each returned binding; an actual NULL result still counts as a real row. Empty outer input
 invokes nothing. Even an uncorrelated body runs for each input row, without caching. Grouping,
@@ -57,7 +58,8 @@ DISTINCT, ordering and paging apply separately to each invocation.
 
 Imports retain their scalar/entity/path kinds and remain visible across inner WITH, NEXT and
 composite boundaries. They cannot be rebound (CG03003). A missing import uses CG05001; importing
-a deleted variable uses CG03003. Inner declarations stay local and escape only through the final
+a variable removed from scope fails binding. An outer row can carry a deleted entity by identity.
+Inner declarations stay local and escape only through the final
 RETURN. Returned bare variables or aliased expressions add names to the outer row; computed
 results require aliases (CG05001).
 
@@ -77,11 +79,40 @@ The read-only UNION, EXCEPT, INTERSECT, OTHERWISE and NEXT rules apply inside th
 All operands validate even if empty or skipped. The body shares the outer GraphOperation,
 snapshot, parameters, transaction clock, cancellation and work/memory budgets. Each invocation
 and emitted CALL row adds one work unit beyond inner operator work. Grants and cursors release
-on completion, early exit, refusal or cancellation. EXPLAIN shows Apply/OptionalApply and nested
-plans without execution. A read-only CALL after an outer write sees that statement's update overlay.
+on completion, early exit, refusal or cancellation. For a returning body, EXPLAIN shows `Apply` or `OptionalApply` for reads and `WriteApply` or
+`OptionalWriteApply` for writes. A unit body appears as `UnitApply`.
 
-Writing and unit bodies (without RETURN) remain CK00001 for a later run. Named procedures,
-FOREACH and CALL IN TRANSACTIONS also remain CK00001. No disk or wire format changes apply.
+### Writing and unit bodies
+
+A writing body can insert, merge, update or delete graph data. The engine reads the outer input
+before the first invocation, then finishes each invocation in input order. Later invocations see
+earlier changes. A body can issue another CALL, match data it just created, or return values after
+a write. All invocations run in one statement. A failure rolls back its writes.
+
+A unit body has no final RETURN. Its final segment must contain a write, including a nested
+writing CALL. It preserves each incoming row once, even when an inner MATCH finds zero or many
+matches. As the final clause it produces no columns or rows. The affected count includes creations,
+deletions and distinct surviving changes to existing entities per invocation. Repeated no-op updates
+add zero. OPTIONAL on a unit body reports warning `CG01025`.
+
+A deleted entity can travel through imports, lists, maps and paths. Identity comparison, null
+tests and repeated DELETE remain valid. Reading its properties, updating it, using it as an
+endpoint or match anchor, or returning it as part of a result fails the statement with `CG03003`.
+Inside CALL, DELETE may be followed by RETURN of an independent value.
+
+A nonempty body ending in WITH, or a read-only body without a final RETURN, fails with `CG00002`.
+An empty block, named procedures, FOREACH and CALL IN TRANSACTIONS use `CK00001`. A composite
+operand that contains a writing CALL, or a CALL that combines a composite with a write, fails
+planning with `CG05033`. ExecutePaths admits read-only queries.
+
+```sql
+FOR k IN [2,1,2] CALL (k) {
+  MERGE (n:CallKey {k:k}) ON CREATE SET n.hits=1 ON MATCH SET n.hits=n.hits+1
+  RETURN n.hits AS seen
+} RETURN k,seen;
+```
+
+With no existing `CallKey` nodes, this returns `(2,1), (1,1), (2,2)` and an affected count of 3.
 
 Execute each query separately:
 
@@ -104,7 +135,7 @@ The public node is [GqlCallStage](../../../../dotnet-apis/resources/database/ass
 | CG03003 | Reference to a deleted variable or a value used as an entity |
 | CG01015 | Duplicate carried name |
 | CG01024 | CALL result shadows an outer binding, including imports and RETURN * expansion |
-| CK00001 | NEXT YIELD, named CALL, writing/unit CALL bodies, FOREACH, standalone ordering/paging, or immediate RETURN after DELETE |
+| CK00001 | NEXT YIELD, named CALL, FOREACH, standalone ordering/paging, or immediate RETURN after DELETE outside CALL |
 
 These codes have no assigned SQLSTATE. See [Diagnostics](../diagnostics.md).
 
@@ -136,6 +167,10 @@ creations and SET changes. NEXT after a write without RETURN starts one empty bi
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Call.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallDeletedEntityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.
 - **Inline CALL scope and execution** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallSubqueryTests.cs`, `GqlCallReviewTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/docs/DIALECT.md`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphPlanExecutor.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlLinearCompositionTests.cs`.

@@ -300,8 +300,15 @@ None has an assigned SQLSTATE. Bare list/map property literals retain parser CK0
 refusals preserve the session; a faulted explicit transaction requires ROLLBACK. See
 [MERGE diagnostics](../../../../database/graph/language/statements/merge.md#diagnostics).
 
+## Writing CALL results
+
+The existing Execute exchange carries ordered scalar results and their affected count over TCP and
+in-memory transports. A terminal unit CALL returns the affected count. A writing path request or
+a composite operand with a writing CALL fails before mutation. The connection remains usable.
+
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.
 - **MERGE over both transports** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphMergeWireTests.cs`.
 - **Path ownership, order and allocation evidence** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphPathAllocationTests.cs` and `GraphClientFailureTests.cs` in the same directory.
 - **Path events and counters** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/src/Internal/EventSource/GraphClientEventSource.cs`.

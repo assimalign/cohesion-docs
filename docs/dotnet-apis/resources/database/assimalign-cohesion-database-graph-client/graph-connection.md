@@ -1,5 +1,7 @@
 # GraphConnection
 
+Executes graph statements and streams read-only paths over an authenticated database connection.
+
 Namespace: `Assimalign.Cohesion.Database.Graph.Client`.
 
 ## Changed signatures
@@ -26,6 +28,12 @@ node or relationship from read-only composition. Parameters preserve runtime sca
 case-sensitive bare names in WHERE, RETURN and maps. Missing values, collisions and invalid types reach the
 same engine diagnostics (CG05001/CG01014/CG03003) as embedded requests.
 
+`QueryAsync` returns a writing CALL's scalar rows and affected count. `ExecuteAsync` can
+retrieve the count from a terminal unit CALL that produces no columns. A writing CALL is
+ineligible for `QueryPathsAsync` even when its projection is one entity. It fails with
+`CG05001` before mutation. A composite operand containing a writing CALL fails with `CG05033`.
+Both refusals preserve the authenticated session. See [inline CALL](../../../../database/graph/language/clauses/next.md#inline-call-subqueries).
+
 [MERGE](../../../../database/graph/language/statements/merge.md) uses these same QueryAsync and
 ExecuteAsync signatures. It returns scalar rows and an affected-entity count; QueryPathsAsync
 refuses the mutation with CG05001. Decoded failures raise GraphClientException with the server's
@@ -36,6 +44,8 @@ an assigned SQLSTATE. A faulted explicit transaction requires ROLLBACK before fu
 With an open connection in a fresh database, adapted from GraphMergeWireTests:
 
 ```csharp
+using System;
+
 var merged = await connection.QueryAsync(
     "FOR x IN [1,1,1] MERGE (n:P {id:x}) ON CREATE SET n.hits=1 " +
     "ON MATCH SET n.hits=n.hits+1 RETURN n.hits");
@@ -55,7 +65,8 @@ use CG05001 before duplicate-name checks.
 [SET](../../../../database/graph/language/clauses/set.md) and
 [REMOVE](../../../../database/graph/language/clauses/remove.md) return updated scalar values
 through QueryAsync with GraphResultSet.AffectedCount. The count includes distinct changed
-entities; repeated rows do not multiply it, and pure no-ops or OPTIONAL NULL targets count zero.
+entities within one invocation. Separate CALL invocations can each count a change to the same
+entity. Pure no-ops and OPTIONAL NULL targets count zero.
 
 LET/FILTER/FOR/UNWIND, WITH and RETURN … NEXT run in source order with streaming read stages. WITH WHERE filters after
 paging. Only final columns determine wire admission; intermediate collect/UNWIND preserves proven
@@ -91,6 +102,9 @@ SQL, Graph and Documents negotiate server-reported transaction status and retain
 ## Example
 
 ```csharp
+using System;
+using System.Collections.Generic;
+
 var bindings = new Dictionary<string, object?> { ["name"] = "Ada", ["weight"] = 2.5m };
 await connection.ExecuteAsync("INSERT (:P {name:$name})-[:T {weight:@weight}]->(:P)", bindings);
 var rows = await connection.QueryAsync(
@@ -127,3 +141,4 @@ and [terminal delivery/TLS limits](../assimalign-cohesion-database-protocol/desi
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphParameterTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphReturnWireTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphClientEventSourceTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphCallSubqueryWireTests.cs`.

@@ -101,7 +101,7 @@ qualified paths, grouping, ordering, index analysis and EXPLAIN.
 Windows retains query-local named [OqlWindowDefinition](oql-window-definition.md) declarations,
 or an empty list. The optional windows argument follows isAliasImplicit; a null member throws
 ArgumentNullException. Named definitions precede final ordering and paging. Empty/duplicate names
-use CD01041; unknown/self/forward references CD01042; invalid copies/OVER shapes CD01043.
+use CD01041; unknown/self/forward references CD01042; invalid partition/order copies or OVER target shapes CD01043. Copying a framed definition fails with CD01053.
 Windows execute after HAVING and before projection/DISTINCT/final ordering. See
 [window defaults and placement](../../../../database/document/language/statements/select.md#windows).
 
@@ -110,6 +110,10 @@ Windows execute after HAVING and before projection/DISTINCT/final ordering. See
 Adapted from OqlGroupingParserTests:
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var grouped = (OqlSelectExpression)((OqlQueryStatement)new OqlQueryParser().Parse(
     "SELECT key, g FROM items GROUP BY k AS key GROUP AS g")).OqlExpression;
 Console.WriteLine(grouped.GroupAliases[0]); // key
@@ -117,6 +121,10 @@ Console.WriteLine(grouped.GroupAs);         // g
 ```
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var statement = (OqlQueryStatement)new OqlQueryParser().Parse(
     "SELECT DISTINCT RAW x FROM items ORDER BY x");
 var select = (OqlSelectExpression)statement.OqlExpression;
@@ -128,6 +136,10 @@ For documents `{"x":null}`, `{}`, `{}`, execution returns one bare NULL row; IsM
 is false and IsNull(0) is true in process and through the client.
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var page = (OqlSelectExpression)((OqlQueryStatement)new OqlQueryParser().Parse(
     "SELECT * FROM items LIMIT @take OFFSET +1")).OqlExpression;
 Console.WriteLine(page.Limit is OqlParameterExpression); // True
@@ -139,6 +151,10 @@ With take = 1, paging returns the second row in the baseline document-ID order.
 From OqlSourceParserTests:
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var derived = (OqlSelectExpression)((OqlQueryStatement)new OqlQueryParser().Parse(
     "SELECT * FROM (SELECT n FROM items) d")).OqlExpression;
 Console.WriteLine(derived.Collection);                      // empty string
@@ -156,3 +172,6 @@ Console.WriteLine(derived.IsAliasImplicit);                 // False
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryExpression.Select.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlProjectionParserTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentProjectionWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlQueryExpression.cs`.

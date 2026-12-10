@@ -1,6 +1,6 @@
 # GqlCallStage
 
-Invokes an inline query for each incoming row and joins its returned bindings.
+Represents an inline GQL query that returns bindings or preserves each input row once.
 
 Namespace: `Assimalign.Cohesion.Database.Graph.Language`.
 
@@ -19,7 +19,7 @@ public sealed record GqlCallStage(GqlQueryExpression Body,
 | Body | Inner query |
 | Imports | Imported variable names; null records an omitted scope, an empty list records () |
 | ImportAll | Scope clause is (*) |
-| Optional | An empty invocation emits one NULL-extended row |
+| Optional | A returning invocation with no results emits one NULL-extended row |
 | Location | Source span |
 
 ## Behavior and exceptions
@@ -27,13 +27,11 @@ public sealed record GqlCallStage(GqlQueryExpression Body,
 The positional record retains Body, Imports and flags; construction does not execute or validate
 the query. Planning rejects a null body, or ImportAll together with a nonempty Imports list, with
 CG05001. Imports use ordinal, case-sensitive binding names. Missing names use CG05001; duplicate
-imports, rebinding or importing a deleted variable use CG03003.
+imports or rebinding use CG03003. An import can carry a previously deleted entity.
 
-Only read-only bodies with RETURN execute. A returned bare variable or aliased expression exports
-its name; computed results require aliases (CG05001). Every export must be absent from the outer
-scope, including imports and star expansion (CG01024). Empty invocations filter input unless
-Optional is true. Inner state is local to each invocation and shares outer snapshot and budgets.
-Writing/unit bodies, named procedures and CALL IN TRANSACTIONS remain CK00001. See
+A returning body exports names from its final RETURN. Each name must be new in the outer scope
+(CG01024). A unit body writes and exports no names. It preserves each input once, and OPTIONAL
+reports CG01025. A writing body sees preceding invocations in input order. See
 [CALL scope and execution](../../../../database/graph/language/clauses/next.md#inline-call-subqueries).
 
 ## Example
@@ -41,6 +39,9 @@ Writing/unit bodies, named procedures and CALL IN TRANSACTIONS remain CK00001. S
 Following GqlCallParserTests and GqlCallSubqueryTests:
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 var query = ((GqlQueryStatement)new GqlQueryParser().Parse(
     "LET x=1 CALL (x) { RETURN x+1 AS y } RETURN y")).GqlExpression;
 var call = (GqlCallStage)query.Stages[1];
@@ -57,6 +58,7 @@ Execution returns one row containing 2. Inspect parser diagnostics before execut
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlStage.Call.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlCallParserTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Call.cs`.

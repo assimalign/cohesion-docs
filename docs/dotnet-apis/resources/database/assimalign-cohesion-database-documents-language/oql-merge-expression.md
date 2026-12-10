@@ -39,13 +39,17 @@ ToString renders canonical text that reparses to the same tree shape. Unsupporte
 rendering complexity or execution-stack exhaustion throws InvalidOperationException. Complete
 trees and canonical parse cost are bounded to 128 levels; text overflow uses CD00005.
 
-MERGE parses, renders, binds, plans and explains. Execution refuses one located CD05022 before
-source reads or writes while MERGE execution is unavailable; OqlLanguageProfile.Instance.Supports("MERGE") reports false.
-See [forms, scopes and conservative refusals](../../../../database/document/language/statements/index.md#merge-planning).
+The engine evaluates action predicates and values against the statement snapshot. It stages all
+selected actions and requested RETURNING images before applying writes.
+[MERGE](../../../../database/document/language/statements/merge.md) describes duplicate keys, image selection and rollback.
 
 ## Example
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Documents.Language;
+
 var statement = (OqlQueryStatement)new OqlQueryParser().Parse(
     "MERGE INTO targets t USING sources s ON KEY s.key WHEN MATCHED THEN DELETE");
 var merge = (OqlMergeExpression)statement.OqlExpression;
@@ -62,3 +66,4 @@ Console.WriteLine(merge.ToString());
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlMergeExpression.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/tests/OqlMergeParserTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Merge.cs`.

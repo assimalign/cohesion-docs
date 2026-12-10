@@ -42,8 +42,14 @@ without executing the entry point, and writes one schema artifact pair per datab
   [API reference](../../resources/database/index.md).
 - **Family** — [All SDKs](../index.md).
 
+## Task package licenses
+
+The [task package](assimalign-cohesion-sdk-database-tasks/index.md) includes the PostgreSQL and
+Snowball license files for Database.Types.Text.
+
 ## Sources
 
+- `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Tasks/src/Assimalign.Cohesion.Sdk.Database.Tasks.csproj`.
 - **Source** — `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Sdk/Sdk.props`
 - **Source** — `cohesion/sdks/Assimalign.Cohesion.Sdk.Database/Sdk/Sdk.targets`
 - **Source** —

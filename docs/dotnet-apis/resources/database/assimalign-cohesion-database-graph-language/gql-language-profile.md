@@ -41,13 +41,17 @@ Intersect, IntersectDistinct, IntersectAll and Otherwise are enabled for
 CG00015; mixing UNION and UNION ALL uses CG00016. EXCEPT/INTERSECT quantifiers may mix.
 All four operators have equal precedence and bind above NEXT.
 
-GqlClauses.Call is enabled for [read-only inline CALL](../../../../database/graph/language/clauses/next.md#inline-call-subqueries),
-including OPTIONAL CALL and variable scope clauses. Named procedures, writing/unit bodies and
-CALL IN TRANSACTIONS remain CK00001. The public node is [GqlCallStage](gql-call-stage.md).
+GqlClauses.Call enables [inline CALL](../../../../database/graph/language/clauses/next.md#inline-call-subqueries),
+including optional, returning and unit bodies. Named procedures and CALL IN TRANSACTIONS use
+CK00001. The parser produces a [GqlCallStage](gql-call-stage.md).
 
 ## Example
 
 ```csharp
+using System;
+using System.Linq;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Case)); // True
 Console.WriteLine(GqlLanguageProfile.Instance.Functions.Contains("substring")); // True
 var parsed = new GqlQueryParser().Parse("RETURN CASE 42 WHEN 17, 42 THEN 1 END");
@@ -72,6 +76,9 @@ Instance.RecognizeLeftArrow and Instance.ToLexerOptions().RecognizeLeftArrow are
 retaining GQL's incoming arrow; SQL/OQL leave this option false.
 
 ```csharp
+using System;
+using Assimalign.Cohesion.Database.Graph.Language;
+
 Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.PathMode)); // True
 Console.WriteLine(GqlLanguageProfile.Instance.RecognizeLeftArrow); // True
 ```
@@ -80,6 +87,8 @@ See [GqlPathMode](gql-path-mode.md) for mode scope and refusal codes.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlWritingCallTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlClauses.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlLanguageProfile.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlLanguageProfileTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphValueTests.cs`.

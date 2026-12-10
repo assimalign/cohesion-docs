@@ -37,7 +37,8 @@ See the [source-backed usage examples](examples/index.md).
 Uploads read from the source's current position and leave it open. The source need not seek or
 expose a length; use `length: -1` when the remaining length is unknown. A nonnegative length must
 match exactly. `overwrite: false` rejects an existing name. Upload success means the server
-acknowledged atomic publication, not merely receipt of the last chunk.
+acknowledged the completed operation. An automatic upload has committed by then. An upload in
+an open host transaction becomes visible when the host commits.
 
 Downloads return a nonseekable read-only stream after validated transfer metadata arrives. `Read` it
 to EOF and dispose it. Content is held in a bounded queue of 64 KiB chunks; neither the client nor

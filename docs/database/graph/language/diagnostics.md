@@ -1,10 +1,10 @@
 # GQL diagnostics
 
-Graph uses `CG` across syntax, binding, value, schema, transaction, execution, storage, protocol, configuration and lifecycle categories. See the [code scheme and registry](../../error-codes.md).
-
-GQL reports stable capability, syntax, planning, and execution diagnostics.
+GQL reports capability, syntax, planning and execution diagnostics.
 
 > **Status:** Implemented.
+
+Graph uses the `CG` prefix. See the [code scheme and registry](../../error-codes.md) for categories.
 
 ## Parser diagnostics
 
@@ -132,8 +132,11 @@ assignment/WHERE use CK00001. These codes have no assigned SQLSTATE.
 output collisions. Dropped/unbound names and aggregate calls in WITH
 WHERE use CG05001; duplicate carried bindings use CG01015, including under EXPLAIN. Leading/
 trailing NEXT, NEXT after bare MATCH and WITH immediately followed by NEXT are CG00002. FOR
-WITH ORDINALITY/OFFSET, NEXT YIELD, named CALL, writing/unit CALL bodies and FOREACH retain CK00001.
-Read-only [inline CALL](clauses/next.md#inline-call-subqueries) executes, with CG01024 for outer
+WITH ORDINALITY/OFFSET, NEXT YIELD, named CALL and FOREACH retain CK00001.
+[inline CALL](clauses/next.md#inline-call-subqueries) executes returning and unit bodies. CG00002 rejects a body ending in WITH or a read-only
+body missing RETURN. CG01025 warns about OPTIONAL on a unit. CG05033 rejects writes combined
+with composite CALL evaluation. Using the payload of an entity already deleted in the statement
+raises CG03003. CG01024 reports outer
 binding collisions. Computed exports without aliases, missing imports and a returning CALL used
 as the enclosing conclusion use CG05001; import rebinding uses CG03003. NULL FOR/UNWIND inputs
 give zero rows; non-lists use CG02013. These composition codes have no assigned SQLSTATE.
@@ -449,7 +452,8 @@ and frames use CG05032; ordinary operand/output/forwarding frames use CG05020. N
 | CG00016 | Mixed UNION distinct and UNION ALL modes within one tree | — |
 | CG01020 | Operand column names, order or count differ | — |
 | CG02017 | Proven or runtime result shapes are incompatible | — |
-| CG05029 | Modifying operand or stage in a composite pipeline | — |
+| CG05029 | Direct write outside a CALL in a composite pipeline | — |
+| CG05033 | Writing CALL in a composite operand or write combined with a composite inside CALL | — |
 | CG05030 | UNION duplicate-elimination state exceeds the shared memory grant | — |
 | CG05031 | Internal statement lookup unexpectedly lacks its key; original KeyNotFoundException is retained | — |
 | CG05032 | EXCEPT/INTERSECT retained frames, rows or hash state exceed the shared memory grant | — |
@@ -471,6 +475,10 @@ refusals and commit throw ObjectDisposedException; the wire retains CG09019.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database/docs/ERROR-CODES.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlCallDeletedEntityTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Call.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/src/GqlQueryParser.Match.cs`.
 - **Disposal precedence** — `cohesion/resources/Database/Assimalign.Cohesion.Database/tests/SavepointSeamTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/GraphDatabase.Lifetime.cs`.
 - **Unknown properties** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GqlUnknownPropertyWarningTests.cs`, `GqlPropertyWarningReviewTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/GraphWireDiagnosticTests.cs`.
 - **Named controls and recovery** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/NamedSavepointTests.cs` and `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Client/tests/SavepointFailureWireTests.cs`.

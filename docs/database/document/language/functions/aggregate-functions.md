@@ -1,7 +1,6 @@
 # Aggregate functions
 
-OQL aggregates summarize expression values within a group. Eleven native aggregate names and
-single-argument application aggregates accept ALL and DISTINCT.
+OQL aggregates summarize values within a group or a window frame.
 
 ## Syntax
 
@@ -22,6 +21,15 @@ aggregate_name ( [ ALL | DISTINCT ] expression )
 | `BOOL_AND`, `EVERY(expression)` | Booleans only; other kinds, NULL and MISSING skipped | NULL | Boolean conjunction |
 | `BOOL_OR` | Booleans only; other kinds, NULL and MISSING skipped | NULL | Boolean disjunction |
 | `STDDEV`, `VARIANCE` | Numbers only; other kinds, NULL and MISSING skipped | NULL | Decimal sample statistic |
+
+## Window aggregates
+
+Append [OVER](../statements/select.md#windows) to compute one result per input row. An unordered
+window defaults to the whole partition. An ordered window defaults to RANGE BETWEEN UNBOUNDED
+PRECEDING AND CURRENT ROW, including the current row's peers. An explicit ROWS or offset-free
+RANGE frame requires ordering. A registered aggregate can be replayed for each changing frame.
+Those replays and replays of volatile aggregate arguments share a limit of 1,000,000 member
+visits per statement (CD05024), in addition to the general statement work budget (CD05020).
 
 ## Arguments
 
@@ -130,3 +138,7 @@ the first query's SATISFIES would nest aggregates and fail with CD05001.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentQueryTests.Aggregates.cs` and `DocumentQueryTests.AggregateFixes.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentStatementMemoryTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Functions/DocumentSampleStatistics.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Evaluation/DocumentExpressionEvaluator.WindowFold.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameWorkTests.cs`.

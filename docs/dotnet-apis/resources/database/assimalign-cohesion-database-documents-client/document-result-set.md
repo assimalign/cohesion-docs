@@ -1,5 +1,7 @@
 # DocumentResultSet
 
+Holds the returned rows, document images and affected count of an OQL request.
+
 Namespace: `Assimalign.Cohesion.Database.Documents.Client`.
 
 ## Signature
@@ -29,7 +31,7 @@ VALUE/RAW names that column `value`; lone star names it `document`. Top-level VA
 JSON null before DISTINCT and completion counts on every transport. Positional
 projections leave Documents empty and use header ordinals to preserve MISSING fields. Projected
 numbers are decimal; objects/arrays are owned JsonElement values. AffectedCount is -1 for reads,
-zero for DDL, and inserted/deleted count for INSERT/DELETE and matched count for UPDATE. No disposal is needed. An out-of-range row index throws
+zero for DDL, and inserted/deleted count for INSERT/DELETE and matched count for UPDATE. MERGE counts each selected update, delete or insert once. No disposal is needed. An out-of-range row index throws
 ArgumentOutOfRangeException. Construction is internal.
 Without RETURNING, DELETE and UPDATE have no columns, rows or Documents and report deleted/matched count in
 AffectedCount, including zero. UPDATE counts unchanged matches too and advances their versions.
@@ -38,13 +40,16 @@ path, NULL/MISSING and failure behavior.
 
 With [RETURNING](../../../../database/document/language/clauses/returning.md), Count equals the
 nonnegative AffectedCount, including zero; Columns still describes the projection on empty input.
-INSERT/UPSERT/UPDATE project post-images, DELETE pre-images. Named projections expose rows;
+INSERT/UPSERT/UPDATE project post-images, DELETE pre-images. MERGE returns the corresponding image for each selected action in source order.
+Named projections expose rows;
 lone star and VALUE/RAW expose bare Documents as well. See
 [client compatibility](design.md#returning-and-client-compatibility) before using an older client.
 
 ## Example
 
 ```csharp
+using System;
+
 var rows = await connection.QueryAsync("SELECT * FROM items");
 Console.WriteLine(rows.IsDocumentQuery); // True, even with no rows
 foreach (var json in rows.Documents) Console.WriteLine(json.GetRawText());
@@ -60,3 +65,5 @@ var missing = await connection.QueryAsync("SELECT DISTINCT RAW MISSING FROM item
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/src/DocumentResultSet.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentClientWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentMergeWireTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Client/tests/DocumentWindowWireTests.cs`.

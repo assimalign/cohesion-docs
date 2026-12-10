@@ -30,12 +30,17 @@ thread-safe; one registered function instance must be stateless or thread-safe.
 Add also refuses the twelve reserved window names, which earlier releases accepted: ROW_NUMBER, RANK, DENSE_RANK,
 PERCENT_RANK, CUME_DIST, NTILE, LAG, LEAD, FIRST_VALUE, LAST_VALUE, NTH_VALUE and RATIO_TO_REPORT.
 Scalar and aggregate registrations throw ArgumentException for function before engine build.
-The first eight execute with OVER; the last four remain deferred. See
+All twelve execute with OVER. Registered aggregates can also be evaluated over a window frame. See
 [window behavior](../../../../database/document/language/statements/select.md#windows).
 
 ## Example
 
 ```csharp
+using System;
+using System.Threading;
+
+using Assimalign.Cohesion.Database.Documents;
+
 var builder = DocumentDatabaseEngine.CreateBuilder("functions");
 builder.Functions.Add(DocumentScalarFunction.Create<string, string>("slug", value => value.ToLowerInvariant()));
 await using var engine = await builder.BuildAsync(CancellationToken.None);
@@ -50,3 +55,7 @@ Console.WriteLine(engine.Functions.GetOverloads("SLUG").Count); // 1
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Functions/DocumentFunctionCollection.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentRegisteredFunctionTests.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Planning/DocumentPlanner.Windows.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlFunctions.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/tests/DocumentFrameWorkTests.cs`.

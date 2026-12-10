@@ -22,6 +22,7 @@ default to DISTINCT; each may independently use ALL or DISTINCT. Otherwise mixed
 allowed. OTHERWISE takes no quantifier. These operator words remain contextual in binding and
 scalar positions.
 
+A writing CALL in a composite operand raises CG05033 during planning.
 Every operand must be read-only and return the same case-sensitive column names, count and
 order. A composite pipeline containing a modifying stage is refused before any cursor opens
 (CG05029). Each operand has an isolated lexical scope; names introduced in one do not escape
@@ -121,7 +122,8 @@ These codes have no assigned SQLSTATE.
 | CG00016 | Mixed UNION distinct and UNION ALL modes in one composite tree |
 | CG01020 | Operand column names, order or count differ |
 | CG02017 | Proven or runtime result shapes are incompatible |
-| CG05029 | Modifying operand or stage in a composite pipeline |
+| CG05029 | Direct write outside a CALL in a composite pipeline |
+| CG05033 | Writing CALL in a composite operand or write combined with a composite inside CALL |
 | CG05030 | UNION duplicate-elimination state exceeds the shared memory grant |
 | CG05031 | Internal statement lookup unexpectedly lacks its key; original KeyNotFoundException is retained |
 | CG05032 | EXCEPT/INTERSECT retained frames, rows or hash state exceed the shared memory grant |
@@ -166,6 +168,7 @@ Replacing ALL with DISTINCT in the first two queries returns `3` and `1, 2, NULL
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Composite.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/tests/GraphUnionTests.cs`, `GraphUnionExecutionTests.cs` and `GraphUnionSecondPassTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphPlanExecutor.Composite.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph.Language/tests/GqlCompositeQueryParserTests.cs`.
