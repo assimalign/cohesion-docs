@@ -24,7 +24,7 @@ non-null, read-only Diagnostics. Catch this client exception for remote failures
 - **[`BlobConnection`](blob-connection.md)** — Documented public type.
 
 `Assimalign.Cohesion.Database.Blob.Client` provides typed uploads, downloads, deletion, properties,
-and prefix listing over the Blob wire family. It targets .NET 10 and NativeAOT, uses explicit binary
+and prefix listing over the Blob wire family. It targets .NET 11 and NativeAOT, uses explicit binary
 codecs, and requires neither reflection nor Microsoft.Extensions.
 
 `BlobClient.Create` composes `DatabaseConnectionSettings` and an `IDuplexConnectionFactory`. The shared

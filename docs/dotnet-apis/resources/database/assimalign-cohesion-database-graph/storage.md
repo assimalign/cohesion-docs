@@ -22,7 +22,7 @@ The model enforces engine → Catalog → Storage → shared kernel through arch
 - **[`StoredGraphRelationship`](stored-graph-relationship.md)** — Documented public type.
 
 `Assimalign.Cohesion.Database.Graph.Storage` stores property-graph nodes, relationships, endpoint
-adjacency, MVCC label postings and secondary node-property indexes. It targets .NET 10, is AOT compatible, and uses
+adjacency, MVCC label postings and secondary node-property indexes. It targets .NET 11, is AOT compatible, and uses
 explicit binary codecs without reflection.
 
 `GraphStorage` owns the data, journal and backup streams and delegates page allocation, checksums

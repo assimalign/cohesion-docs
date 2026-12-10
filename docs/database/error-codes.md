@@ -87,12 +87,14 @@ set operations and loop inners. Excluded owners still need sufficient memory. Se
 When plain bytes fill the grant first, window/JSON memory refusals also use CS05067. With no
 plain bytes live, their grants retain CS05079 and CS05094. A declared-script CTAS refusal stays
 online, publishes no table and resumes at that statement on a later Build with a larger budget.
-INSERT SELECT and DML subquery sources keep their existing policy. See
+INSERT SELECT sources and subqueries in data-changing statements charge their retained SELECT
+buffers to the same grant. The INSERT write set (coerced values and encoded records) is outside
+this source charge. See
 [statement memory](sql/performance.md#statement-memory).
 
 | Code | Additional refusal conditions | SQLSTATE |
 | --- | --- | --- |
-| CS05067 | New index-build workspace charging; ineligible hash states/codecs, an over-budget single group, eight-level repartition exhaustion, computed join keys, oversized build/cache/output records, insufficient minimum working sets or reservations optional arenas cannot satisfy; ninth undisposed spilled client result (internal runs take no slot) | 53200 |
+| CS05067 | New index-build workspace charging; ineligible hash states/codecs, an over-budget single group, eight-level repartition exhaustion, computed join keys, oversized build/cache/output records, insufficient minimum working sets or reservations optional arenas cannot satisfy; ninth undisposed spilled client result (internal runs take no slot). Plain SELECT buffers in an INSERT SELECT source or DML subquery exhaust the statement grant. | 53200 |
 
 CREATE [UNIQUE] INDEX and UNIQUE/PRIMARY KEY constraints report CS05067 directly; schema-apply
 migration/rollback rebuilds report CS03402 with CS05067 as cause. These are new build refusals;
@@ -105,7 +107,9 @@ or CS05067. An oversized window partition, including an implicit single partitio
 A recursive UNION seen-set writeback can surface CK05002 to a competing reservation. Later probes
 of that failed index return the same error. A catalog with a SQL-defined function disables
 membership and recursive spills and the indexed fallback for an oversized window partition.
-INSERT SELECT, ordered DISTINCT’s separate seen set, joined DML and SQL/JSON retain their own
+INSERT, UPDATE, DELETE and MERGE never spill their sources. If retained plain SELECT buffers exhaust the grant,
+the statement refuses CS05067 before the first write and leaves the target unchanged.
+Ordered DISTINCT’s separate seen set, joined DML and SQL/JSON retain their own
 limits. See [eligibility and refusal conditions](sql/performance.md#root-sort-spilling).
 
 ## SQL COPY TO STDOUT
@@ -134,6 +138,9 @@ See [COPY TO STDOUT](sql/language/statements/copy-to.md).
 | CS02084 | Context number exceeds jsonb exponent, precision or scale bounds | 22003 |
 | CS05093 | Result cardinality or scalar-kind violation | 22034/2203B |
 | CS05094 | Path size, statement work or transient result memory limit exceeded | 54000 |
+
+When a target table’s CHECK constraint, domain or index evaluates SQL/JSON, INSERT SELECT can
+refuse CS05067 where INSERT VALUES refuses CS05094.
 
 See [SQL/JSON path functions](sql/language/functions/json-path.md).
 
@@ -833,6 +840,8 @@ statement work and memory. The following conditions have no assigned SQLSTATE.
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/docs/DESIGN.md`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlJsonPathFixTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Execution/GraphUpdates.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Subqueries.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/Internal/Planning/GraphPlanner.Composite.cs`.

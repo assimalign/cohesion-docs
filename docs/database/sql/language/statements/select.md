@@ -258,7 +258,8 @@ states. Root INNER/LEFT/RIGHT/FULL hash joins spill only plain column keys; a co
 Eligible SELECT outputs, CTAS sources, window partitions, membership subqueries and recursive CTE
 rows and duplicate state can spill on memory pressure. Eligibility depends on the catalog,
 collations, record width and available temporary space. Internal runs take no client-result slot.
-INSERT SELECT keeps its source uncharged.
+INSERT SELECT keeps its source in memory and refuses CS05067 before writing if the source exceeds
+StatementMemoryBudget.
 See [complete eligibility, refusals and limits](../../performance.md#root-sort-spilling).
 
 ## Sources

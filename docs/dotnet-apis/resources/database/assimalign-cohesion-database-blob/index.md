@@ -77,7 +77,7 @@ acknowledgement leaves the caller uncertain whether publication succeeded. `Veri
 retrying when that distinction matters.
 
 Dependencies are Connections, the `Database` root, `Database.Protocol`, `Blob.Protocol`,
-`Database.Storage`, and `Database.Transactions`. The implementation targets .NET 10, Preview C#, and
+`Database.Storage`, and `Database.Transactions`. The implementation targets .NET 11, Preview C#, and
 NativeAOT without reflection or Microsoft.Extensions packages. It references no concrete transport.
 Transport construction belongs to the composition root; security policy beyond the supplied
 authenticator, replication, hosting integration, and compiled-schema provisioning remain outside

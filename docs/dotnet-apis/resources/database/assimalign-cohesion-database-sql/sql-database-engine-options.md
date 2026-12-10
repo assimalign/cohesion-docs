@@ -95,7 +95,12 @@ projection streams without retaining inputs. Kept outputs and group state still 
 Joined DML charges retained inputs, associations and selected writes. Grouping sets charge group
 and aggregate state. CTAS sources charge like any SELECT; CTAS itself admits only output rows
 kept after pagination and its batch buffers. CTAS publishes only after all copying succeeds.
-INSERT SELECT and DML subquery sources keep their existing policy.
+INSERT SELECT sources and subqueries in data-changing statements reserve the same grant in memory.
+INSERT SELECT charges both its materialized result and the rows copied for insertion. The common
+VALUES/SELECT insert write set of coerced values and encoded records is outside this reservation.
+With two non-null INT columns, a plain INSERT SELECT charges about 272 bytes per source row
+(about 246,700 rows at the default 64 MiB). A grouped or scalar aggregate that materializes the
+same input charges about 136 bytes per source row (about 493,400 rows before group and output state).
 
 Window buffers outside the window ledger also charge; ledger-owned rows and subquery vectors
 keep that owner. Independent caches created in a window remain charged for the statement. When
@@ -111,7 +116,9 @@ Eligible retained SELECT outputs, windows, membership subqueries and recursive C
 the memory and temporary-space settings.
 Only returned spilled client results take one of eight slots; internal caches, scalar/EXISTS
 bodies, CTAS sources and stage runs take none. A ninth client spool refuses CS05067. Dispose
-client results after enumeration or cancellation. INSERT SELECT does not spill; its source stays uncharged (#1828).
+client results after enumeration or cancellation. INSERT, UPDATE, DELETE and MERGE never spill their sources. If a source
+reservation exceeds the grant, the statement refuses CS05067 before its first write and leaves the
+target unchanged (#1828).
 See [query performance](../../../../database/sql/performance.md#statement-memory).
 
 Every [referential closure](../../../../database/sql/language/constraints.md#referential-closure-memory), including plain ON DELETE CASCADE, charges

@@ -149,9 +149,10 @@ and sort buffers are charged. This is a conservative retained-memory estimate, n
 
 CS05079 refuses an excess before publication when no plain SELECT bytes are live. If plain bytes
 fill the grant first, refusal uses CS05067 (53200). Plain SELECT caches retain their own statement
-reservations, including independent caches first created in a window. In DML and recursion,
-pre-existing subquery vectors and CTE/relation rows are admitted to the window owner; failed
-admission can use CS05067. Window buffers outside its ledger also charge. Success, failure
+reservations, including independent caches first created in a window. Outside recursive evaluation, DML subquery vectors keep their statement reservations.
+The window admits pre-existing vectors without a statement-memory owner and relation rows without a
+separate SELECT reservation, including relation copies held by the joined-DML ledger. This admission
+can refuse CS05067. Window buffers outside its ledger also charge. Success, failure
 and cancellation release reservations. With temporary space, an eligible stage can use indexed
 rows when a single partition or its frame scratch exceeds the remaining grant. `OVER ()` treats
 all input as one peer group in encounter order. `OVER (ORDER BY ...)` uses one partition and
@@ -271,6 +272,8 @@ Returns (1,30,10), (2,30,20), (3,30,60), (4,70,70).
 
 ## Sources
 
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Relations.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.Subqueries.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowStage.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/src/Internal/Execution/SqlPlanExecutor.WindowSpill.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlSortSpillConformanceTests.WindowUnpartitioned.cs`.
