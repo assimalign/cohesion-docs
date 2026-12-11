@@ -10,7 +10,7 @@ The base SDK's import graph and the build files every layered SDK inherits.
 3. `Targets/Build.Version.props` defines `$(CohesionVersion)` from the snapshot generated when the
    SDK was packed, before any version-dependent import.
 4. `Targets/Assimalign.Cohesion.Sdk.Common.props` sets the SDK marker and intermediate path, and
-   copies a resource-area executable's `appsettings*.json` to build and publish output.
+   copies a resource-area executable's `appconfig*.json` to build and publish output.
 5. `Targets/Assimalign.Cohesion.Sdk.StronglyTypedSettings.props` registers the settings task.
 6. `Targets/Assimalign.Cohesion.Sdk.FrameworkReference.props` registers every Cohesion framework
    without including one.

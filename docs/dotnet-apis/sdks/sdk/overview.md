@@ -41,12 +41,12 @@ packs, never under the dotnet root's `shared/` folder.
 | `CohesionProjectReference` | Name-only project reference; resolvable items become ordinary `ProjectReference` items. |
 | `CohesionPackageReference` | Becomes an ordinary `PackageReference`. |
 | `KnownFrameworkReference` | The base registers `Assimalign.Cohesion.App` and every `Assimalign.Cohesion.App.<Area>` framework but includes none. |
-| `None Update="appsettings*.json"` | A resource-area executable copies its settings files to build and publish output. |
+| `None Update="appconfig*.json"` | A resource-area executable copies its settings files to build and publish output. |
 
 ## Generated artifacts
 
 With `CohesionAppSettingsClass` set, the SDK generates one strongly typed settings source from
-`appsettings*.json` before `CoreCompile`, with an AOT-safe `Bind(IConfiguration)` made from explicit
+`appconfig*.json` before `CoreCompile`, with an AOT-safe `Bind(IConfiguration)` made from explicit
 configuration reads. No SDK in the family generates a resource manifest, a resource accessor, a
 control-plane registration, an image index, or a gateway surface.
 

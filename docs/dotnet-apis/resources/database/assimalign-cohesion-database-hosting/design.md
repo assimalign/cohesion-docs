@@ -40,9 +40,10 @@ registration closes, and host policy options are copied. Engines and services ar
 `AddEngine` and `AddService`; servers belong to engines. There are no borrowed instance lists on
 `Options` and no live `Engines` property on the root builder.
 
-`CreateBuilder(args)` loads optional `appsettings.json`, optional
-`appsettings.{Environment}.json`, `COHESION_CONFIG__` environment variables, then arguments when it
+`CreateBuilder(args)` loads optional `appconfig.json`, optional
+`appconfig.{Environment}.json`, `COHESION_CONFIG__` environment variables, then arguments when it
 creates the builder. Later providers win. The files resolve under `AppContext.BaseDirectory`.
+They are `appconfig*.json`, as Web's are, not ASP.NET Core's `appsettings*.json`, which is not loaded.
 `CreateBuilder()` and `new DatabaseApplicationBuilder(options)` start with empty configuration.
 Environment and content root are read when the builder is created; Build takes their values from
 `Environment`. Configuration loads providers as they are added. Changes after Build load but do not
