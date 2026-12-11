@@ -1,6 +1,6 @@
 # Assimalign.Cohesion.Database.Indexing
 
-Shared index infrastructure for every Cohesion database engine: order-preserving byte-comparable keys, index and cursor contracts, and per-database index management.
+Shared database indexing includes ordered B+Trees, compressed posting indexes and exact vector search.
 
 > **Status:** Partial.
 
@@ -8,13 +8,22 @@ Shared index infrastructure for every Cohesion database engine: order-preserving
 
 - **[BTreeIndex](b-tree-index.md)** — Latest live unique-entry lookup and cancellable snapshot range cursors.
 - **[BTreeCursor](b-tree-cursor.md)** — Bounded batches, cancellation, ownership and lifetime.
+- **[PostingIndexManager](posting-index-manager.md)** — Create, attach and detach posting indexes.
+- **[PostingIndexRegistration](posting-index-registration.md)** — Catalog identity and fixed metadata page.
+- **[PostingIndex](posting-index.md)** — Whole-document posting writes and term reads.
+- **[PostingTerm](posting-term.md)** — Encoded term key and document-local payload.
+- **[PostingCursor](posting-cursor.md)** — Snapshot-visible postings for one term.
+- **[PostingCounters](posting-counters.md)** — Physical term count, document count and total length.
+- **[PostingUndo](posting-undo.md)** — Record a document operation for logical rollback.
+- **[VectorMetric](vector-metric.md)** — Euclidean, cosine, negative inner product and Manhattan distances.
+- **[VectorDistance](vector-distance.md)** — Measure the distance between two dense vectors.
+- **[ExactVectorSearch](exact-vector-search.md)** — Rank a stream of candidates by distance and reference.
 - **[Design](design.md)** — Dependency boundaries and implementation decisions.
 - **[Examples](examples/index.md)** — Source-backed usage and expected behavior.
 
-Shared index infrastructure for every Cohesion database engine: order-preserving byte-comparable
-keys, index and cursor contracts, and per-database index management. B+Tree is the first physical
-structure; hash indexes follow post-MVP. BTreeIndex.FindLiveEntryAsync supplies latest-state
-unique-key arbitration for SQL ON CONFLICT without applying snapshot visibility.
+B+Trees and compressed posting indexes share a maintenance directory. Exact vector search ranks
+entries supplied by the caller. BTreeIndex.FindLiveEntryAsync supplies latest-state unique-key
+arbitration for SQL ON CONFLICT without applying snapshot visibility.
 
 ## Scope
 
@@ -22,10 +31,11 @@ unique-key arbitration for SQL ON CONFLICT without applying snapshot visibility.
 - **`BTreeIndex`** — point/range operations bound to a transaction context
 - **`BTreeCursor`** — incremental forward/reverse scans with bounded owned batches and cancellation
 - **`BTreeIndexManager` / `IndexDefinition`** — create/drop/open per logical database
-- **`IndexKind`** — BTree (default), `Hash` (post-MVP)
+- **`IndexKind`** — `BTree` (default), `Hash` (reserved) and `Posting` (2, a term dictionary with compressed posting lists)
 
 ## Dependencies
 
+- **`Assimalign.Cohesion.Database.Types`** — byte-comparable keys and dense vectors
 - **`Assimalign.Cohesion.Database.Storage`** — (pages the structures are built on)
 - **`Assimalign.Cohesion.Database.Transactions`** — (mutations ride the owning transaction)
 

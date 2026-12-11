@@ -16,8 +16,8 @@ public static class OqlLanguageProfile
 ## Behavior and exceptions
 
 The profile includes the built-in functions from [OqlFunctions](oql-functions.md) and the
-[clause names](oql-clauses.md) for MERGE, OVER, WINDOW, ROWS frames, offset-free RANGE frames,
-null treatment and traversal direction. The [window reference](../../../../database/document/language/statements/select.md#windows)
+[clause names](oql-clauses.md) for MERGE, OVER, WINDOW, ROWS, RANGE (including numeric offsets),
+GROUPS, EXCLUDE, null treatment and traversal direction. The [window reference](../../../../database/document/language/statements/select.md#windows)
 lists the combinations each function accepts.
 
 ## Example

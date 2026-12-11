@@ -15,9 +15,10 @@ in cohesion #1869. Database adopts the resource-provider design once it is in ma
 
 ## Packages
 
-The six model projects include their Catalog and Storage components; the five empty model Security
-projects are retired. Public component namespaces remain unchanged. The five Protocol packages own
-52 moved public wire types under new namespaces. See the [migration guide](../../../database/model-project-migration.md).
+The six model projects include their Catalog and Storage components. The five empty model Security
+projects are retired. Public component types retain their namespaces. The Blob catalog is internal.
+The five Protocol packages own 52 moved public wire types under new namespaces. See the
+[migration guide](../../../database/model-project-migration.md).
 
 | Package | Role | Shared-framework delivery |
 |---|---|---|

@@ -61,8 +61,9 @@ throws TransactionAbortedException.
 
 Multiple array keys, UNIQUE array indexes or IncludeMissing with a leading array key use
 DocumentCatalogException/CD03025. An encoded definition above 8,092 bytes uses CD03026 before
-posting extraction or physical tree creation. Neither has an assigned SQLSTATE. Unsupported
-typed WHEN constants and oversized predicate trees retain [ArgumentException](document-index-predicate.md).
+posting extraction or physical tree creation. Neither has an assigned SQLSTATE. A vector in a
+typed WHEN comparison raises `DocumentCatalogException` with `CD02008`. Other unsupported constants
+and oversized predicate trees retain [ArgumentException](document-index-predicate.md).
 Index definition/registration v1/v2/v3 are refused before recovery writes with CD06105; v4 is required.
 
 Build workspace now shares the engine StatementMemoryBudget and can refuse CD05018; a standalone

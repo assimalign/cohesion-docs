@@ -2,7 +2,7 @@
 
 This package parses the Documents engine's executable OQL surface into typed statement and expression trees.
 
-> **Status:** Partial. MERGE and framed windows execute. Offset RANGE, GROUPS and EXCLUDE are unsupported.
+> **Status:** Partial. RANGE and GROUPS accept literal offsets. Computed offsets are unsupported.
 
 ## Reference pages
 
@@ -41,7 +41,8 @@ This package parses the Documents engine's executable OQL surface into typed sta
 - **[OqlWindowDefinition](oql-window-definition.md)** — Query-local declaration.
 - **[OqlWindowFunctionKind](oql-window-function-kind.md)** — Ranking, navigation, frame value and ratio functions.
 - **[OqlWindowFrame](oql-window-frame.md)** — Inclusive bounds and short or BETWEEN form.
-- **[OqlWindowFrameUnit](oql-window-frame-unit.md)** — ROWS or RANGE.
+- **[OqlWindowFrameUnit](oql-window-frame-unit.md)** — Physical rows, ordering-key distances or peer groups.
+- **[OqlWindowExclusion](oql-window-exclusion.md)** — Members to remove after applying the frame bounds.
 - **[OqlWindowBound](oql-window-bound.md)** — One inclusive bound and optional offset.
 - **[OqlWindowBoundKind](oql-window-bound-kind.md)** — Ordered boundary categories.
 - **[OqlWindowFrom](oql-window-from.md)** — NTH_VALUE direction.

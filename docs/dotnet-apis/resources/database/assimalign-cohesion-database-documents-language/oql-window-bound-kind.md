@@ -19,7 +19,7 @@ public enum OqlWindowBoundKind
 | --- | --- |
 | `UnboundedPreceding` (0) | Start of the partition |
 | `Preceding` (1) | Offset before this row |
-| `CurrentRow` (2) | Current row in ROWS or current peer group in RANGE |
+| `CurrentRow` (2) | Current row in ROWS or current peer group in RANGE and GROUPS |
 | `Following` (3) | Offset after this row |
 | `UnboundedFollowing` (4) | End of the partition |
 

@@ -37,8 +37,7 @@ components of their engine assemblies, with their existing namespaces.
   partitions. Eligible SQL root ORDER BY and ordered DISTINCT use it, including CTAS source
   sorts, hash aggregation/DISTINCT and eligible hash joins. Temporary failures keep durable databases online.
 - **Pages** — 8 KiB `Page` unit with a 96-byte header (id, LSN, CRC-32C checksum, type,
-  flags, slot bookkeeping), `SlottedPage` variable-length record layout, `PageSlot`
-  directory entries.
+  flags, slot bookkeeping) and `SlottedPage` variable-length records with an internal slot directory.
 - **Buffer pool** — Internal pin/unpin caching over a `StorageStream`;
   checksum stamped on write-back, verified on load.
 - **Page management** — transactional allocation through `Storage.AllocatePageForWrite`, retrieval/flush

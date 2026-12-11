@@ -6,6 +6,7 @@ The shared scalar type system of the Cohesion Data Platform: type identity (`Dat
 
 ## Reference pages
 
+- **[DatabaseVector](database-vector.md)** — Create and compare numeric vectors, encode their keys and read model refusal codes.
 - **[Design](design.md)** — Dependency boundaries and implementation decisions.
 - **[Examples](examples/index.md)** — Source-backed usage and expected behavior.
 
@@ -18,8 +19,10 @@ model.
 ## Scope
 
 - **Type identity** — the `DatabaseType` scalar set (boolean, integers, floats,
-  decimal, string, binary, date/time family, GUID, JSON) and `DatabaseTypeInfo`
-  constraints (length/precision/scale).
+  decimal, string, fixed-length character, binary, date/time family, GUID, JSON and vector).
+  `DatabaseTypeInfo` carries length, precision and scale constraints.
+  For `DatabaseType.Vector`, [DatabaseTypeInfo.MaxLength](database-vector.md#type-metadata)
+  specifies the exact dimension when supplied.
 - **`Collation`** — explicit, named, persisted-by-id string ordering rules:
   `Collation.Binary` (code-point order), `CaseInsensitive` (Unicode simple case fold),
   and `CaseAccentInsensitive` (canonical decomposition, mark removal, case fold).
@@ -31,6 +34,8 @@ model.
   `DatabaseKeyReader` decodes them back (folding collations return canonical text;
   original spelling stays in value storage). `Database.Indexing`'s `IndexKey`
   and every model's key convention consume these.
+  [AppendVector and ReadVector](database-vector.md#key-encoding) write and read one numeric
+  vector component in coordinate order.
 - **Boxed-value bridge** — `DatabaseValueCodec` maps boxed runtime values onto the
   same component encoding (dispatch by runtime type, read back boxed). The wire
   protocol's parameter and result-row payloads go through it on both the server and
@@ -47,15 +52,15 @@ See the [source-backed usage examples](examples/index.md).
 
 See [DESIGN.md](design.md) for the encoding rules and the decisions behind them.
 
+## Shared diagnostics (#1577, 2026-10-16)
+
+`Diagnostic`, `DiagnosticSeverity` and `DiagnosticLocation` moved here unchanged from
+Language. Language parsers and model-neutral execution results share these values;
+Types has no parser or execution dependency.
+
 [Parent: Database](../index.md)
 
 ## Sources
 
 - **Primary source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Types/docs/OVERVIEW.md`.
 - **Source** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Types/src/Assimalign.Cohesion.Database.Types.csproj`.
-
-## Shared diagnostics (#1577, 2026-10-16)
-
-`Diagnostic`, `DiagnosticSeverity` and `DiagnosticLocation` moved here unchanged from
-Language. Language parsers and model-neutral execution results share these values;
-Types has no parser or execution dependency.

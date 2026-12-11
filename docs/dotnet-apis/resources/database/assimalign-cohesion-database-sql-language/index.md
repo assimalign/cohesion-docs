@@ -85,7 +85,7 @@ The SQL language package parses query text, declares dialect capabilities, and r
 - **[SqlSelectExpression](sql-select-expression.md)** — SELECT clauses and canonical FROM trees.
 - **[SqlFromItem](sql-from-item.md)** — One comma-separated relation and its joins.
 - **[SqlRelationReference and SqlTableReference](sql-relation-reference.md)** — Named and derived relation base and named-table leaf.
-- **[SqlDerivedTableReference](sql-derived-table-reference.md)** — Aliased SELECT and optional output renames.
+- **[SqlDerivedTableReference](sql-derived-table-reference.md)** — Aliased query, LATERAL visibility and optional output renames.
 - **[SqlJoinClause](sql-join-clause.md)** — Join kind, ON predicate and ordered USING names.
 - **[SqlAlterColumnTypeAction](sql-alter-column-type-action.md)** — Target type/collation and old-row USING conversion.
 - **[SqlAlterTableExpression](sql-alter-table-expression.md)** — Table and one typed ALTER action.
@@ -135,8 +135,9 @@ alongside CASCADE/RESTRICT; omitted SQL actions are NO ACTION.
   the root after parsing.
 - **Dialect contract** — DIALECT.md (`cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/docs/DIALECT.md`) is the authoritative supported /
   recognized / rejected matrix. `SqlLanguageProfile.Instance` carries its lexical
-  tables and implemented clause set; recognized clauses outside that set report
-  `CK00001` rather than an undifferentiated parse failure.
+  tables and implemented clause set. Both include `LATERAL` for derived queries. Recognized
+  clauses outside the supported set report `CK00001`. See [SqlLanguageProfile](sql-language-profile.md)
+  for the measured coverage.
 - **Types and builtins** — `SqlTypeNames` resolves declared type names (with
   length/precision/scale) to `DatabaseType` identities; builtin function names are
   declared in the lexer tables and the dialect doc.

@@ -15,9 +15,7 @@ examples require their original test project’s dependencies and supporting obj
 
 ## Additional reference pages
 
-- **[Blob Catalog Tests](blob-catalog-tests.md)** — Reference and usage.
 - **[Blob Storage Tests](blob-storage-tests.md)** — Reference and usage.
-- **[Examples](catalog.md)** — Reference and usage.
 - **[Examples](storage.md)** — Reference and usage.
 
 ## Sources

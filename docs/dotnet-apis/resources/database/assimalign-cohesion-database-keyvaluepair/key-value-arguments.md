@@ -22,8 +22,9 @@ public readonly ref struct KeyValueArguments
 ## Behavior and exceptions
 
 Values and context are borrowed for the call only; do not retain or mutate them. Ordinals
-are zero-based; out-of-range access throws IndexOutOfRangeException. Wrong-kind typed access
-throws InvalidCastException; unsupported requested primitive types throw NotSupportedException.
+are zero-based; out-of-range access throws IndexOutOfRangeException. Reading a vector argument
+or requesting `Get<DatabaseVector>` raises `DatabaseException` with `CV02017`. Other unsupported
+requested types throw NotSupportedException. A mismatched primitive value throws InvalidCastException.
 Binary indexer values are ReadOnlyMemory<byte>; Get<byte[]> returns a defensive copy.
 
 ## Example

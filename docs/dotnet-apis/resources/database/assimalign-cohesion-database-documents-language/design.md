@@ -53,8 +53,10 @@ references can reuse a framed definition. Copying one raises CD01053. The shared
 table identifies twelve window-only functions. Ordinary aggregates also accept OVER.
 Names stay ordinal/case-sensitive, copies see earlier definitions and placement is SELECT
 projection/final ORDER BY only. CD01041–CD01045 identify naming, reference, shape, placement and
-nesting failures. Registration reserves all twelve window names. Frames use ROWS or offset-free
-RANGE. See [window defaults and scope](../../../../database/document/language/statements/select.md#windows).
+nesting failures. Registration reserves all twelve window names. Frames use ROWS, RANGE or GROUPS.
+RANGE records an exact numeric offset and GROUPS counts ordering peers as a unit. Each frame can
+carry an explicit [exclusion](oql-window-exclusion.md).
+See [window defaults and scope](../../../../database/document/language/statements/select.md#windows).
 
 ## SQL++ values
 

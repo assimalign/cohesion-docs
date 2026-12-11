@@ -17,8 +17,8 @@ No query-expression or wire encoding changes. See [runtime choice, recheck and c
 [GqlSchemaCommand](gql-schema-command.md) stores standalone CREATE/DROP index, constraint,
 label and relationship-type commands, plus ALTER CURRENT GRAPH TYPE through GraphType. The parser
 checks FOR/property variable identity
-(CG01022); unsupported UNIQUE, composite, relationship-index and closed graph-type forms use
-CK00001. Commands render from semantic fields with quoted names and canonical types;
+(CG01022). Unsupported UNIQUE, composite and relationship-index forms use CK00001.
+Commands render from semantic fields with quoted names and canonical types, and
 relationship arrows normalize to an undirected constraint. The query-expression SchemaCommand
 property is mutually exclusive with ordinary stages, composite queries and catalog/control
 forms; malformed direct combinations retain the existing CG05001 refusal. See
@@ -121,7 +121,7 @@ COALESCE/NULLIF use case-abbreviation AST nodes rather than registry functions.
 | `DELETE` | Bound node/relationship variables following a match | Refuses deleting a node that still has incident relationships |
 | `DETACH DELETE` | Bound node/relationship variables following a match | Deletes incident relationships with the node in one transaction |
 | `SHOW` | `LABELS`, `RELATIONSHIP TYPES`, `PROPERTY KEYS`, `INDEXES`, `CONSTRAINTS`, `CURRENT GRAPH TYPE`, or `OBJECT OWNERSHIP`; Cohesion extension | Returns typed, read-only metadata from the session database's catalog snapshot |
-| `ALTER CURRENT GRAPH TYPE` | SET, ADD, ALTER or DROP with a flat type body | Validates and atomically publishes the open node and edge declarations |
+| `ALTER CURRENT GRAPH TYPE` | CLOSED or OPEN alone, or SET, ADD, ALTER or DROP with a flat type body and optional mode suffix | Atomically publishes declarations and mode |
 
 `Match` patterns accept `(a)`, `(a:Label {key: value})`, `-[r:TYPE]->`, `<-[r:TYPE]-`, and
 `-[r:TYPE]-`, including anonymous bracketed relationships. Scalar literals are null, Boolean,
@@ -138,8 +138,10 @@ The stage grammar is:
 
 ```text
 statement   := (query | EXPLAIN query | catalog | schema-ddl) [';']
-schema-ddl  := ALTER CURRENT GRAPH TYPE (SET | ADD | ALTER | DROP) '{' [graph-type-elements] '}'
+schema-ddl  := ALTER CURRENT GRAPH TYPE graph-type-mode
+             | ALTER CURRENT GRAPH TYPE (SET | ADD | ALTER | DROP) '{' [graph-type-elements] '}' [graph-type-mode]
              | standalone-schema-object
+graph-type-mode := CLOSED | OPEN
 graph-type-elements := graph-type-element (',' graph-type-element)*
 graph-type-element := '(' [variable] ':' label ('=>' | IMPLIES) [':' label ('&' label)*] [type-properties] ')'
              | type-endpoint '-[' [variable] ':' label ('=>' | IMPLIES) [type-properties] ']->' type-endpoint
@@ -411,7 +413,8 @@ WHERE disjunctions supply no union anchor. See [MATCH](../../../../database/grap
 Runtime storage/index and open I/O failures carry CG06006 in Diagnostics; only wire formatting
 adds its prefix. Attached-index corruption leads with CK06003 and retains CK06102 and
 CG06006. Graph records/registrations require format 5; older layouts are refused with
-CG06017 before logical recovery scrub. See [diagnostics](../../../../database/graph/language/diagnostics.md).
+CG06017 before logical recovery scrub. The separate graph catalog requires format 6 and
+refuses earlier catalog records before writing (`CG06019`). See [diagnostics](../../../../database/graph/language/diagnostics.md).
 
 ## BEGIN transaction alias
 
@@ -526,9 +529,10 @@ and frames use CG05032; ordinary operand/output/forwarding frames use CG05020. N
 | CG05031 | Internal statement lookup unexpectedly lacks its key; original KeyNotFoundException is retained | — |
 | CG05032 | EXCEPT/INTERSECT retained frames, rows or hash state exceed the shared memory grant | — |
 
-Open [current graph-type DDL](../../../../database/graph/language/statements/index.md#current-graph-type)
-parses through GqlSchemaCommand.GraphType; SHOW CURRENT GRAPH TYPE is read-only catalog metadata.
-CLOSED/OPEN mode clauses remain CK00001.
+[GqlGraphTypeCommand](gql-graph-type-command.md) represents mode changes and declaration
+operations. SHOW CURRENT GRAPH TYPE returns no rows for an absent type. For a set type it
+returns `DATABASE_NAME`, `MODE` (OPEN or CLOSED) and `DEFINITION`. The canonical SET statement
+includes a CLOSED suffix for a closed type and omits the suffix for an open type.
 
 ## Sources
 

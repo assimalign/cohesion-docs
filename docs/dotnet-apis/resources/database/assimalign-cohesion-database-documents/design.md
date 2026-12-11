@@ -329,8 +329,9 @@ the original array and full residual predicate remain necessary for query semant
 Metadata persists Keys and IncludeMissing; Paths/Path remain scalar-only and are empty for array
 indexes. Multiple array keys, UNIQUE array indexes and IncludeMissing with a leading array key
 use CD03025. Definition records above 8,092 bytes use CD03026 before extraction/tree creation.
-Unsupported typed predicate constants (including Single/Double) and trees above 32 levels/128
-nodes retain ArgumentException. OQL DISTINCT ARRAY DDL and ANY/UNNEST access planning execute; see
+A vector constant in a typed predicate raises `DocumentCatalogException` with `CD02008`.
+Other unsupported constants (including Single/Double) and trees above 32 levels/128 nodes
+throw ArgumentException. OQL DISTINCT ARRAY DDL and ANY/UNNEST access planning execute; see
 [CREATE INDEX](../../../../database/document/language/statements/create-index.md).
 
 OQL array DDL validates before catalog mutation: CD01028 for a projection/WHEN path outside

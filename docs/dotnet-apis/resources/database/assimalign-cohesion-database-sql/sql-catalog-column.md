@@ -40,8 +40,10 @@ the declaration. Character-width assignment retains trimming/padding rules. Tabl
 persists the TYPE default-assignment flag. Rewriting TYPE materializes missing tails in the new
 owner; old descriptions retain their original missing literals for old snapshots.
 
-Null name/type throws ArgumentNullException. Blank name/domain name, collation on a non-string
-type, or a blank function identity throws ArgumentException. Invalid identity metadata at publication
+Null name/type throws ArgumentNullException. A `DatabaseType.Vector` column raises
+`SqlCatalogException` with `CS05057` before the collation check. A blank name/domain name,
+collation on a supported type other than String or Character, or a blank function identity
+throws ArgumentException. Invalid identity metadata at publication
 or load throws SqlCatalogException; use no domain or DEFAULT and one built-in integer identity.
 
 DefaultLiteral retains canonical SQL for a scalar expression as well as a literal; DefaultFunctionCalls

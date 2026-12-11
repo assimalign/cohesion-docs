@@ -19,7 +19,8 @@ public sealed class GraphPropertyType
 ## Behavior and exceptions
 
 Name compares ordinally and case-sensitively. Supported types are Boolean, Int8, Int16, Int32,
-Int64, Float32, Float64, Decimal and String. A blank name or unsupported type throws ArgumentException.
+Int64, Float32, Float64, Decimal and String. `DatabaseType.Vector` raises `DatabaseException`
+with `CG03003`. A blank name or another unsupported type throws ArgumentException.
 Required defaults to false, allowing absent/null values; true expresses NOT NULL. Present non-NULL
 values must match the graph engine's scalar type, including its unsigned numeric promotions.
 
@@ -37,7 +38,7 @@ Console.WriteLine(property.Required); // True
 
 ## Related reference
 
-[Assembly](index.md) · [GraphNodeType](graph-node-type.md) · [GraphEdgeType](graph-edge-type.md)
+[Assembly](index.md) · [GraphNodeType](graph-node-type.md) · [GraphEdgeType](graph-edge-type.md) · [Vector model support](../assimalign-cohesion-database-types/database-vector.md#model-support)
 
 ## Sources
 

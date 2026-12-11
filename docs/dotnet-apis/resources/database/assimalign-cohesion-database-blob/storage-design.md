@@ -23,7 +23,7 @@ These dependencies describe the Storage component boundary.
 ```mermaid
 flowchart LR
     Blob["Database.Blob"] --> BS["Database.Blob.Storage"]
-    Cat["Database.Blob.Catalog"] --> BS
+    Cat["Internal Blob catalog"] --> BS
     BS --> S["Database.Storage"]
     BS --> T["Database.Transactions"]
     T --> S
