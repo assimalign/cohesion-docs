@@ -50,7 +50,6 @@ Its project also delivers the component-integration analyzer to package consumer
 | `ComponentIntegrationAttribute` | `src/ComponentModel/ComponentIntegrationAttribute.cs` |
 | `DirectoryName` | `src/System/IO/DirectoryName.cs` |
 | `FileSystemPath` | `src/System/IO/FileSystemPath.cs` |
-| `Either<T1, T2, T3, T4, T5>` | `src/System/SumTypes/Either.T5.cs` |
 
 ## Sources
 
@@ -95,5 +94,3 @@ Its project also delivers the component-integration analyzer to package consumer
 - **Source** — `cohesion/libraries/Core/Assimalign.Cohesion.Core/src/System/IO/DirectoryName.cs`.
 
 - **Source** — `cohesion/libraries/Core/Assimalign.Cohesion.Core/src/System/IO/FileSystemPath.cs`.
-
-- **Source** — `cohesion/libraries/Core/Assimalign.Cohesion.Core/src/System/SumTypes/Either.T5.cs`.
