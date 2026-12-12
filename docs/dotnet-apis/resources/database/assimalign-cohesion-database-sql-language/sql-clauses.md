@@ -17,16 +17,21 @@ public static class SqlClauses
 }
 ```
 
-This excerpt includes NATURAL, SQL/JSON and COPY. Natural is enabled for SELECT joins and
-derives USING names; see [NATURAL binding](../../../../database/sql/language/clauses/join.md#natural-joins).
+Natural derives USING names for SELECT joins. See
+[NATURAL binding](../../../../database/sql/language/clauses/join.md#natural-joins).
+The profile also accepts `"LATERAL"` for [derived tables](sql-derived-table-reference.md)
+that refer to earlier FROM items.
 SQL/JSON and COPY are contextual clauses and add no lexical reservation. Reading constants and
-checking Supports throw no exceptions.
+checking these names with `Supports` throw no exceptions.
 
 ## Example
 
-Checked against SqlLanguageProfileTests:
-
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Sql.Language;
+
+Console.WriteLine(SqlLanguageProfile.Instance.Supports("LATERAL"));             // True
 Console.WriteLine(SqlLanguageProfile.Instance.Supports(SqlClauses.JsonValue));  // True
 Console.WriteLine(SqlLanguageProfile.Instance.Supports(SqlClauses.JsonQuery));  // True
 Console.WriteLine(SqlLanguageProfile.Instance.Supports(SqlClauses.JsonExists)); // True

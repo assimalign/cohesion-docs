@@ -224,9 +224,12 @@ B+Tree implementation binds the two. (An earlier string-based `IStorageIndexMana
 
 ## Non-goals
 
-- **No full-text or spatial** — indexes in the MVP surface (future `IndexKind` members; the enum is the extension point).
+- **Full-text query evaluation and ranking** — [PostingIndex](posting-index.md) provides the
+  stored terms, document lengths and posting payloads that a query evaluator can use.
+- **Spatial indexing** — a future structure can share the maintenance directory.
 - **No online index rebuild in the contract yet** — DDL-blocking builds first.
-- **No persisted statistics** — planners use bounded CountRange probes under their statement snapshot.
+- **Planner statistics** — planners use bounded CountRange probes under their statement snapshot.
+  Posting indexes expose [physical counts](posting-counters.md) for their stored versions.
 
 ## AOT posture
 

@@ -38,14 +38,16 @@ public enum DocumentIndexPredicateKind : byte
 Path is element-relative; the empty string means the element itself. Compare supports a path
 against null, Boolean, Byte, SByte, Int16, UInt16, Int32, UInt32, Int64, UInt64, Decimal or String.
 Integers normalize to Decimal. **Single and Double throw ArgumentException**, even for finite,
-exactly representable values. Other unsupported constant types also throw ArgumentException.
+exactly representable values. A [DatabaseVector](../assimalign-cohesion-database-types/database-vector.md#model-support)
+constant raises `DocumentCatalogException` with `CD02008`. Other unsupported constant types throw
+ArgumentException.
 There are no function/callback, parameter, subquery, nested-comprehension, document-relative
 operand or arbitrary engine-AST forms in this typed predicate API.
 
 Invalid paths throw ArgumentException; null paths/operands throw ArgumentNullException.
 An unknown comparison enum throws ArgumentOutOfRangeException. And, Or and Not throw
 ArgumentException if the result exceeds **32 levels or 128 nodes**, counting a repeated subtree
-at every occurrence. These typed argument guards have no diagnostic code or SQLSTATE.
+at every occurrence. The path, enum and tree-size argument guards have no diagnostic code or SQLSTATE.
 
 Only TRUE admits an element. Comparisons with NULL/MISSING are unknown; explicit IsNull and
 IsMissing distinguish them (IsNull on MISSING is unknown). Valued mismatched kinds are unequal

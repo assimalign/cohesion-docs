@@ -7,13 +7,13 @@ This page describes the boundaries and implementation shape of `Assimalign.Cohes
 ## Model component boundaries
 
 Catalog, Storage and the empty Security satellite are now part of `Assimalign.Cohesion.Database.Blob`.
-Public Catalog and Storage types retain their namespaces and members; they ship in the model
+The catalog is internal. Public Storage types retain their namespace and ship in the model
 assembly and NuGet package. Replace satellite references with the model package and recompile.
 Assembly-qualified type names change, with no compatibility assembly or type forwarders.
 
-The direction is engine → Catalog → Storage → shared kernel. Public component types live in
-`src/Catalog/` and `src/Storage/`; internal types live in `src/Internal/Catalog/`
-and `src/Internal/Storage/`. Engine persistence strategies and catalog-aware codecs belong
+The direction is engine → Catalog → Storage → shared kernel. Public Storage types live in
+`src/Storage/`. Catalog types live in `src/Internal/Catalog/`, and internal Storage types live
+in `src/Internal/Storage/`. Engine persistence strategies and catalog-aware codecs belong
 in `src/Internal/Engine/Storage/`. Transaction record-space adapters belong to Storage.
 
 Roslyn architecture tests check actual compiler inputs and resolved symbols: Storage cannot use

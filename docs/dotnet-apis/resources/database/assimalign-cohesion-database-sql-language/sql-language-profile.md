@@ -25,8 +25,11 @@ diagnostics and identifier quoting. Unsupported calls report CK00001 before plan
 function outside that vocabulary reports CS01016 during planning. Recognition is not an execution
 promise. SupportsJoin returns true for Inner, LeftOuter, RightOuter, FullOuter and Cross.
 Non-NATURAL INNER/LEFT/RIGHT/FULL require ON or USING; CROSS accepts neither.
-SqlClauses.Natural is enabled: the binder derives USING names. Qualified SELECT stars execute;
-LATERAL retains CK00001. FULL execution additionally
+`SqlClauses.Natural` enables joins that derive their USING names. Qualified SELECT stars execute.
+The profile includes `LATERAL` as a keyword and a supported clause. A lateral derived query
+can read earlier FROM items in comma, INNER, LEFT and CROSS joins. Direct LATERAL sources in
+UPDATE FROM, DELETE USING and MERGE USING receive `CK00001`. See the
+[derived table reference](sql-derived-table-reference.md). FULL execution additionally
 requires a safe mandatory hash equality and proven non-throwing ON evaluation (CS05070).
 These accessors introduce no validation exceptions. Savepoint, ReleaseSavepoint and
 RollbackToSavepoint add three named clauses; [SqlTransactionExpression](sql-transaction-expression.md)
@@ -41,6 +44,13 @@ aggregate-window DISTINCT retain CK00001.
 ## Example
 
 ```csharp
+using System;
+using System.Linq;
+
+using Assimalign.Cohesion.Database.Sql.Language;
+using Assimalign.Cohesion.Database.Types;
+
+Console.WriteLine(SqlLanguageProfile.Instance.Supports("LATERAL")); // True
 Console.WriteLine(SqlLanguageProfile.SupportsJoin(SqlJoinType.Inner)); // True
 Console.WriteLine(SqlLanguageProfile.SupportsJoin(SqlJoinType.LeftOuter)); // True
 Console.WriteLine(SqlLanguageProfile.SupportsJoin(SqlJoinType.RightOuter)); // True
@@ -55,8 +65,10 @@ TRIM/SUBSTRING/POSITION have standard grammar normalized onto calls. Bare CURREN
 read clock values without parentheses. New T1 builtin names are reserved at all arities. Identifier
 quoting includes those names and BOTH/LEADING/TRAILING (format 18), then PERCENT/TIES (format 19).
 Current storage format is 39, with no upgrade path from an earlier format. The executable
-profile now measures 92 of 93 declared clauses, including aggregate FILTER, CREATE TABLE AS, executable MERGE and
-executable RECURSIVE with demand-driven fixpoints and shared readers.
+profile contains 115 entries in `Instance.Keywords` and 93 in `Instance.Clauses`.
+The SQL engine conformance suite measures all 93 supported clauses, including LATERAL,
+aggregate FILTER, CREATE TABLE AS, MERGE and RECURSIVE. Of the 94 declared clause names,
+`SqlClauses.All` is the unsupported one.
 merge_action() is contextual
 to its RETURNING clause and is not a standalone executable function-table entry.
 SqlClauses.OnConflict is the `ON CONFLICT` capability name, enabled for VALUES, DEFAULT VALUES
@@ -104,4 +116,6 @@ SQL enables [SqlClauses.JsonValue, JsonQuery and JsonExists](sql-clauses.md) for
 ## Sources
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/src/SqlLanguageProfile.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql.Language/src/SqlClauses.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlLanguageConformanceTests.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Sql/tests/SqlDiagnosticTests.cs`.

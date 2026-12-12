@@ -10,8 +10,10 @@ Namespace: `Assimalign.Cohesion.Database.Documents.Language`.
 public sealed class OqlWindowBound : OqlExpression
 {
     public OqlWindowBound(OqlWindowBoundKind kind, long offset = 0, Location? location = null);
+    public OqlWindowBound(OqlWindowBoundKind kind, decimal offset, Location? location = null);
     public OqlWindowBoundKind Kind { get; }
     public long Offset { get; }
+    public decimal RangeOffset { get; }
     public override string ToString();
 }
 ```
@@ -19,8 +21,10 @@ public sealed class OqlWindowBound : OqlExpression
 ## Behavior and exceptions
 
 Only `Preceding` and `Following` accept a nonzero offset. A negative offset, an unknown kind
-or a nonzero offset on another kind throws `ArgumentOutOfRangeException`. `ToString()` renders
-the boundary with an invariant decimal offset when present.
+or a nonzero offset on another kind throws `ArgumentOutOfRangeException`. `RangeOffset` gives
+the exact decimal distance, including fractional RANGE offsets. `Offset` gives that distance
+as an `Int64`. Reading it for a fractional distance or one above `Int64.MaxValue` throws
+`InvalidOperationException`. `ToString()` uses invariant numeric formatting.
 
 ## Example
 
@@ -29,8 +33,8 @@ using System;
 
 using Assimalign.Cohesion.Database.Documents.Language;
 
-var bound = new OqlWindowBound(OqlWindowBoundKind.Preceding, 2);
-Console.WriteLine(bound); // 2 PRECEDING
+var bound = new OqlWindowBound(OqlWindowBoundKind.Preceding, 1.5m);
+Console.WriteLine(bound); // 1.5 PRECEDING
 ```
 
 ## Related reference

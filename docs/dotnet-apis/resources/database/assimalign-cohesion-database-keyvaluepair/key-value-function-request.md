@@ -20,7 +20,8 @@ public sealed class KeyValueFunctionRequest : KeyValueRequest
 Construction copies the argument list and binary bytes. Repeated references to the same
 binary backing range share one detached snapshot; equal bytes in independent buffers remain
 separate. Binary access is read-only. The request can be reused concurrently. Null argument
-lists throw ArgumentNullException; default names or unsupported primitives throw ArgumentException.
+lists throw ArgumentNullException. A `DatabaseVector` argument raises `DatabaseException` with
+`CV02017`. Default names and other unsupported argument values throw ArgumentException.
 
 Execution returns one nullable value column of the declared primitive type, one row and
 AffectedCount -1. Resolution failures use CV01018–CV01021; result and callback failures use
@@ -37,7 +38,7 @@ Console.WriteLine(((ReadOnlyMemory<byte>)request.Arguments[0]!).Span[0]); // 1
 
 ## Related reference
 
-[Assembly](index.md) · [KeyValueFunction](key-value-function.md)
+[Assembly](index.md) · [KeyValueFunction](key-value-function.md) · [Vector model support](../assimalign-cohesion-database-types/database-vector.md#model-support)
 
 ## Sources
 

@@ -14,6 +14,8 @@ Namespace: `Assimalign.Cohesion.Database.Graph.Language`.
 public static class GqlClauses
 {
     public const string AlterCurrentGraphType = "ALTER CURRENT GRAPH TYPE";
+    public const string CloseCurrentGraphType = "ALTER CURRENT GRAPH TYPE CLOSED";
+    public const string OpenCurrentGraphType = "ALTER CURRENT GRAPH TYPE OPEN";
     public const string CreateTextIndex = "CREATE TEXT INDEX";
     public const string QuantifiedPath = "QUANTIFIED PATH";
     public const string PathMode = "PATH MODE";
@@ -106,9 +108,10 @@ Console.WriteLine(GqlLanguageProfile.Instance.Supports(GqlClauses.Merge)); // Tr
 Exists is enabled for braced pattern blocks, represented by
 [GqlExistsExpression](gql-exists-expression.md). Full-query bodies remain CK00001.
 
-AlterCurrentGraphType is enabled in GqlLanguageProfile.Instance for standalone open-type
-SET/ADD/ALTER/DROP commands. Reading the constant adds no exceptions. CLOSED/OPEN mode
-clauses remain CK00001; see [syntax](../../../../database/graph/language/statements/index.md#current-graph-type).
+`GqlLanguageProfile.Instance` enables `AlterCurrentGraphType` for SET, ADD, ALTER and DROP
+with an optional mode after the declaration body. `CloseCurrentGraphType` and
+`OpenCurrentGraphType` identify the standalone mode changes.
+See [GqlGraphTypeCommand](gql-graph-type-command.md).
 
 ## Documented behavior
 

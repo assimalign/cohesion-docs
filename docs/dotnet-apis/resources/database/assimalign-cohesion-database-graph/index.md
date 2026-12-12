@@ -13,7 +13,8 @@ packages are retired. Wire contracts ship separately in [Graph.Protocol](../assi
 
 - **[StoredGraphIndex](stored-graph-index.md)** — Snapshot-visible exact/text index kind.
 
-- **[GraphType](graph-type.md)** — Immutable open database type.
+- **[GraphType](graph-type.md)** — Immutable declarations for a database.
+- **[GraphTypeMode](graph-type-mode.md)** — Open or closed enforcement of the current graph type.
 - **[GraphNodeType](graph-node-type.md)** — Identifying/implied labels and enforced node properties.
 - **[GraphEdgeType](graph-edge-type.md)** — Stored directed edge declarations.
 - **[GraphPropertyType](graph-property-type.md)** — Scalar type and NOT NULL declarations.

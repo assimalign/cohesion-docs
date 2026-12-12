@@ -4,7 +4,7 @@ This page describes the boundaries and implementation shape of `Assimalign.Cohes
 
 > **Status:** Partial.
 
-## Open graph types
+## Graph types
 
 [GraphType](graph-type.md), [GraphNodeType](graph-node-type.md), [GraphEdgeType](graph-edge-type.md)
 and [GraphPropertyType](graph-property-type.md) are sealed immutable API declarations with copied,
@@ -15,23 +15,25 @@ type on failure. Only affected rules check schema ownership and compatibility; i
 rules remain valid. Identifying/implied label overlap and dangling edge references use CG03011.
 
 Node membership derives from identifying labels. Writes enforce implied labels and scalar
-types/NOT NULL, including MERGE final state; extra labels and properties remain writable. Edge
+types/NOT NULL, including MERGE final state. Open mode permits extra labels and properties. Edge
 declarations enforce property rules and source/target identifying-label membership (CG03013).
 Relationship property writes check properties; matching MERGE validates only its writes. Label
 additions do no edge work. Removals select incident edges by removed identifying label and
 direction, with final endpoint checks per stage. Without a current type there is no map, edge
-decode or extra write work. Text ALTER/SHOW execute; CLOSED/OPEN mode clauses remain CK00001.
+decode or extra write work. [GraphTypeMode](graph-type-mode.md) starts open. Closing validates every
+node and relationship. Once closed, writes require declared membership, labels and properties,
+and cannot discover new tokens (`CG03014`). Reopening takes effect without a data scan.
 CG03010 rejects invalid existing members, CG03012 missing implied
 labels and CG03003 property violations or declared-token drops. CG03009 refuses conflicting
 independent property types in either publication order. All schema mutations refuse explicit
 transactions with CG04025, including no-ops.
 
-Catalog v3 introduced kinds 6/7/8 for the current-type marker, node and edge declarations;
-current v5 makes kind-8 edge declarations enforced invariants without changing their fields. A set empty
-type differs from absence. Publication writes only changed records in one logical transaction,
+Catalog v3 introduced kinds 6/7/8 for the current-type marker, node and edge declarations.
+Version 5 enforced the kind-8 endpoint and property rules. Version 6 records the mode in
+the current-type marker. A set empty type differs from absence. Publication writes only changed records in one logical transaction,
 discovering tokens atomically; drop retains tokens and independent constraints. Recovery preserves
-the complete committed type or prior state. V4 and earlier, including journal-only images, refuse with CG06019
-before writes, preserving every file. Entity/registration format remains 5. See [catalog format](catalog-design.md#on-disk-format).
+the complete committed type or prior state. The engine refuses v5 and earlier with CG06019 before
+writing, including when an earlier record is present only in the journal. Entity/registration format remains 5. See [catalog format](catalog-design.md#on-disk-format).
 
 ## Text indexes
 
@@ -50,8 +52,8 @@ Exact and text definitions coexist once per pair and kind. SHOW INDEXES keeps it
 Dropped trees retire after snapshot pins release; maintenance persists a receipt and frees
 at most 64 owner pages per pass. Snapshot writers maintain dropped exact trees they still see.
 
-Catalog v4 introduced the text-kind discriminator. Current v5 refuses v4 and earlier with CG06019 before writes,
-preserving all files. Graph entity/registration format remains 5; B-tree page format is 3.
+Catalog v4 introduced the text-kind discriminator. Version 6 refuses v5 and earlier with CG06019
+before writing. Graph entity/registration format remains 5; B-tree page format is 3.
 If both catalog and B-tree stamps are old, CK06101 occurs first in its existing message-only
 carrier. See [combined refusal order](../../../../database/error-codes.md#combined-format-refusals).
 
@@ -447,13 +449,12 @@ and abort it, even for conditional no-ops. Argument checks precede admission. In
 discovers missing label/property tokens; text constraints also discover missing owner tokens.
 Failure rolls discovery back with publication. Owner-posting validation and index backfill
 charge statement work/memory (CG05004/CG05020); invalid limits retain CG08021. Typed writes
-use engine ceilings; text requests may lower limits. Catalog is v5; entity/registration format
-remains 5 and B-tree pages use format 3.
+use engine ceilings and text requests may lower limits. Entity records and tree registrations use
+format 5, and B-tree pages use format 3.
 
-Catalog v2 introduced kind-5 constraints and v3 introduced graph types. Current v5 also stores
-text-index kinds and refuses other versions with
-CG06019 before recovery writes. Clean and crashed refusals preserve every file byte for byte. Recreate
-affected databases; there is no upgrade reader. Entity/registration format remains 5.
+Catalog v2 introduced kind-5 constraints and v3 introduced graph types. Version 6 stores the
+current graph-type mode and text-index kinds. Other versions fail with CG06019 before recovery
+writes, including after an unclean shutdown. Recreate databases with earlier catalog records.
 
 | Code | Named-schema condition (no assigned SQLSTATE) |
 | --- | --- |
@@ -463,11 +464,12 @@ affected databases; there is no upgrade reader. Entity/registration format remai
 | CG03009 | Duplicate constraint kind or incompatible property type rule |
 | CG03010 | Existing data violates a new constraint |
 | CG04025 | Typed/text schema write inside an explicit transaction; aborts it |
-| CG06019 | Catalog record version differs from v5 |
+| CG06019 | Catalog record version differs from v6 |
 
 Labels, relationship types and discovered property keys persist even when the last data object is
-deleted. Discovery sees the session snapshot. `New` data introduces ad-hoc definitions. A supplied
-property definition can require a value and its database scalar type; adding a constraint validates
+deleted. Discovery sees the session snapshot. With an open or absent type, new data can introduce
+ad-hoc definitions. A supplied property definition can require a value and its database scalar
+type. Adding a constraint validates
 existing objects first. Unsigned integer values map to the next wider signed database type (`byte`
 to Int16, `ushort` to Int32, `uint` to Int64, `ulong` to `Decimal`); persisted CLR types remain
 unchanged. Unsupported property types are refused. Dropping an in-use label/type is refused. Schema
@@ -1352,8 +1354,8 @@ Each index owns its pages independently. DROP retains old snapshots, then frees 
 owner with at most 64 queued candidates and 64 owner pages per pass. Passes yield to due/pending checkpoints and
 admission pauses. Open discovers owners from Storage's recovered directory, avoiding a second
 allocated-page scan; unknown owners are checksum-verified before receiving a retirement receipt.
-The index lifecycle uses catalog 5, record 5 and B-tree 3. Catalog v5 separately fences the
-enforced graph-type edge invariant; the index lifecycle adds no persisted discriminator.
+The index lifecycle uses catalog 6, record 5 and B-tree 3. The graph-type mode is stored
+in the catalog's current-type marker.
 
 IndexBuildBegan/IndexBuildEnded (16/17) carry database and physical objectId; end adds succeeded.
 Each begun build ends once on publication or failure/cancellation/abandonment. PagesReclaimed

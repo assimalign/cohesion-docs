@@ -33,7 +33,8 @@ public sealed class GraphFunctionType
 
 Of<T> accepts object, GraphNode, GraphRelationship, GraphPath, object[],
 IReadOnlyDictionary<string, object?>, string, bool, long, double, decimal, DateOnly and
-DateTimeOffset, including nullable value types. Unsupported CLR types throw ArgumentException.
+DateTimeOffset, including nullable value types. `Of<DatabaseVector>()` raises `DatabaseException`
+with `CG03003`. Other unsupported CLR types throw ArgumentException.
 Factories produce nullable shapes; NotNull returns a new nonnullable top-level shape. Element
 holds list element/map value metadata. ScalarType is Null for unions, entities and composites.
 

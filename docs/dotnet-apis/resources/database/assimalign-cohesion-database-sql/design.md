@@ -213,12 +213,14 @@ including top-level queries, nested queries, views and set operands. Wildcards s
 plans without executing them.
 
 Derived FROM/JOIN/comma relations reuse typed output metadata, including modifiers, domains,
-nullability and collation provenance. Uncorrelated relations cache once per statement; correlated
-derived bodies evaluate per enclosing frame. Only a reference that binds to a real sibling gets
-the LATERAL refusal; typos retain CS01015. Outer ordering over derived outputs stays CK00001.
+nullability and collation provenance. Independent relations materialize once per statement. A derived body that
+uses an enclosing frame evaluates per frame. A `LATERAL` body can also read earlier FROM items
+and evaluates per supplying row. Omitting the keyword for a sibling reference gives `CS01073`.
+A right-side dependency on the left of a RIGHT or FULL join gives `CS01072`. Unknown names
+retain `CS01015`. Outer ordering can use derived outputs.
 CorrelatedSubqueries retains complete child plans in EXPLAIN. Nesting remains limited to 32 query
 levels. SET, VALUES, RETURNING, CHECK/DEFAULT and pagination-expression subqueries,
-nested CTEs and explicit LATERAL remain excluded. Recursive fixpoints execute on demand.
+nested CTEs and direct LATERAL mutation sources remain excluded. Recursive fixpoints execute on demand.
 
 Current SQL data-storage format is 39. Format 16 introduced SEARCH/MATERIALIZED identifier quoting;
 format 17 added the insert-default/frozen-missing-value split in table extension 6; format 18 separately
@@ -1707,7 +1709,7 @@ visibility. It retains format 39 and uses CS04003 inside explicit transactions.
 
 ## Non-goals (current cut)
 
-LATERAL joins, `Serializable` isolation (rejected at begin), persisted statistics, and
+LATERAL table functions, direct LATERAL sources in joined mutations, `Serializable` isolation (rejected at begin), persisted statistics, and
 index-only result production (a seek always fetches the row). (Row-level MVCC visibility and
 secondary indexes — DDL, write-path maintenance, and planner seek adoption — were non-goals of
 earlier cuts and are now delivered; see "The MVCC integration", "Secondary indexes", and the

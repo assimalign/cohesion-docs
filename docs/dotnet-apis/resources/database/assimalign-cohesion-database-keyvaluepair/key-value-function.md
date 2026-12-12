@@ -51,10 +51,12 @@ These function conditions have no assigned SQLSTATE. Completed wire failures use
 ExecutionFailure and leave the connection reusable.
 
 Ordinary function failures keep an explicit Key-Value transaction active. CV02016 means an
-unsupported result or a result different from ReturnType. Direct Invoke count/type mismatch
-throws ArgumentException. Null delegates throw ArgumentNullException; default names and
-invalid called-on-NULL type combinations ArgumentException; unsupported CLR factory types
-NotSupportedException; unsupported DatabaseType/NULL enums ArgumentOutOfRangeException.
+unsupported result or a result different from ReturnType. A vector argument to `Invoke`, or
+a vector argument or result type in a declaration or typed factory, raises `DatabaseException`
+with `CV02017`. Other direct Invoke count/type mismatches throw ArgumentException. Null delegates
+throw ArgumentNullException. Default names and invalid called-on-NULL type combinations throw
+ArgumentException. Other unsupported CLR factory types throw NotSupportedException, and other
+unsupported DatabaseType/NULL enums throw ArgumentOutOfRangeException.
 Binary arguments/results are detached; typed byte[] inputs receive defensive copies.
 
 ## Example

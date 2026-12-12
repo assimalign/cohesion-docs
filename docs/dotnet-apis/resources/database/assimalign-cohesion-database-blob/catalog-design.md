@@ -27,11 +27,8 @@ flowchart LR
 | `Assimalign.Cohesion.Database.Storage` | Pages, page CRC, storage brackets and journal |
 | `Assimalign.Cohesion.Database` | Shared object ownership vocabulary |
 
-Namespace: `Assimalign.Cohesion.Database.Blob.Catalog`. Assembly: `Assimalign.Cohesion.Database.Blob.dll`. NuGet package: `Assimalign.Cohesion.Database.Blob`.
-
-This catalog component ships inside the model package. Keep its namespace
-imports and replace the former satellite package reference with `Assimalign.Cohesion.Database.Blob`; recompile consumers.
-The model enforces engine → Catalog → Storage → shared kernel through architecture tests.
+The catalog is an internal component of `Assimalign.Cohesion.Database.Blob`. The engine opens
+the catalog and uses it to read and update metadata through the storage component.
 
 ## Directory and visibility
 
@@ -122,7 +119,7 @@ empty. All fields below occur sequentially starting at offset 18.
 
 A head of zero is valid exactly when content length is zero. There is no trailing padding or
 extension area. Unknown versions, kinds, invalid ownership, truncated fields, or trailing bytes
-raise `BlobCatalogException`. Kernel corruption and I/O errors remain kernel errors and are never
+raise the internal `BlobCatalogException`. Kernel corruption and I/O errors remain kernel errors and are never
 interpreted as absent metadata. Individual metadata records must fit one kernel page; the content
 they reference has no corresponding one-page limit.
 

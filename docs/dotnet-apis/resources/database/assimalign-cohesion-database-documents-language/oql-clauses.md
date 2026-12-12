@@ -30,6 +30,9 @@ public static class OqlClauses
     public const string Window = "WINDOW";
     public const string WindowRows = "ROWS window frame";
     public const string WindowRange = "RANGE window frame";
+    public const string WindowRangeOffset = "RANGE offset window frame";
+    public const string WindowGroups = "GROUPS window frame";
+    public const string WindowExclude = "EXCLUDE window frame";
     public const string WindowNullTreatment = "window NULL treatment";
     public const string WindowFrom = "window FROM FIRST/LAST";
     // Other query, expression and DDL clause constants are unchanged.
@@ -59,8 +62,10 @@ They produce OqlJoinExpression bindings; general predicates remain CK00001.
 Union, Intersect and Except are admitted in every query position, including their ALL forms,
 and produce [OqlSetOperationExpression](oql-set-operation-expression.md).
 
-The profile advertises Merge, Over, Window and the four frame/modifier capabilities above.
-WindowRange covers offset-free RANGE. See [MERGE](oql-merge-expression.md) and [windows](oql-window-expression.md).
+The profile advertises `WindowRangeOffset` for numeric distances, `WindowGroups` for counting
+peer groups and `WindowExclude` for removing frame members. It also supports `Merge`, `Over`,
+`Window`, `WindowRows`, `WindowRange`, `WindowNullTreatment` and `WindowFrom`.
+See [MERGE](oql-merge-expression.md) and [window frames](oql-window-frame.md).
 
 ## Example
 

@@ -35,9 +35,11 @@ and JsonElement. Int64 results keep Int64 metadata; Int32 and Decimal use Decima
 integer input conversion uses CD02008; range overflow uses CD02007 (22003) before callback entry.
 An overflow thrown by the callback itself uses CD05017.
 
-Null delegates throw ArgumentNullException; unsupported CLR types NotSupportedException;
-invalid names/kinds or NULL/type combinations ArgumentException; invalid arity/enum/type metadata
-ArgumentOutOfRangeException. A direct Invoke with wrong count throws ArgumentException.
+Declaring a vector argument or result type raises `DatabaseException` with `CD02008`.
+Other unsupported CLR types throw NotSupportedException. Null delegates throw ArgumentNullException.
+Invalid names/kinds or NULL/type combinations throw ArgumentException. Invalid arity or other
+invalid enum/type metadata throws ArgumentOutOfRangeException. A direct Invoke with wrong count
+throws ArgumentException.
 Callback/result failures use CD05017; cancellation uses OperationCanceledException.
 
 ## Example

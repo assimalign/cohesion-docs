@@ -6,8 +6,7 @@
 
 Assembly: `Assimalign.Cohesion.Database.Blob.dll`. NuGet package: `Assimalign.Cohesion.Database.Blob`.
 
-Catalog and Storage ship in this assembly with their existing namespaces. The former satellite
-packages are retired. Wire contracts ship separately in [Blob.Protocol](../assimalign-cohesion-database-blob-protocol/index.md).
+The catalog is internal to this assembly. Storage ships in the model package. Wire contracts ship separately in [Blob.Protocol](../assimalign-cohesion-database-blob-protocol/index.md).
 
 ## Reference pages
 
@@ -109,12 +108,7 @@ resolved values and register nested components while keeping the model package d
 
 ## Additional reference pages
 
-- **[Blob catalog](catalog.md)** — Reference and usage.
 - **[Blob storage](storage.md)** — Reference and usage.
-
-## Catalog diagnostics
-
-[BlobCatalogException](blob-catalog-exception.md) exposes non-null structured Diagnostics.
 
 Wire transfers can join an open host transaction. See [host transfer semantics](../../../../database/blob/operations.md#host-transactions).
 

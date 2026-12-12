@@ -35,9 +35,10 @@ before Add while preserving the declared NULL/MISSING policy. Its set uses State
 See [aggregate calls](../../../../database/document/language/functions/aggregate-functions.md).
 
 Returning null/reused state, external callback failures and invalid result contracts use CD05017.
-Cancellation uses OperationCanceledException. Constructor/factory guards match the scalar family:
-null callbacks ArgumentNullException, unsupported CLR types NotSupportedException, invalid
-name/kinds/type contracts ArgumentException and invalid metadata ArgumentOutOfRangeException.
+Cancellation uses OperationCanceledException. Declaring a vector argument or result type raises
+`DatabaseException` with `CD02008`. Other unsupported CLR types throw NotSupportedException.
+Null callbacks throw ArgumentNullException. Invalid name/kinds/type contracts throw
+ArgumentException, and other invalid metadata throws ArgumentOutOfRangeException.
 
 ## Example
 

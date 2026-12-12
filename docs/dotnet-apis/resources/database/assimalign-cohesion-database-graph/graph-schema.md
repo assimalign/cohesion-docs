@@ -33,6 +33,9 @@ public sealed class GraphSchema
     public ValueTask DropConstraintAsync(string name, CancellationToken cancellationToken = default);
     public ValueTask DropIndexAsync(string name, CancellationToken cancellationToken = default);
     public ValueTask<GraphType?> GetGraphTypeAsync(CancellationToken cancellationToken = default);
+    public ValueTask<GraphTypeMode?> GetGraphTypeModeAsync(CancellationToken cancellationToken = default);
+    public ValueTask CloseGraphTypeAsync(CancellationToken cancellationToken = default);
+    public ValueTask OpenGraphTypeAsync(CancellationToken cancellationToken = default);
     public ValueTask SetGraphTypeAsync(GraphType type, CancellationToken cancellationToken = default);
     public ValueTask AddGraphTypeAsync(GraphType additions, CancellationToken cancellationToken = default);
     public ValueTask AlterGraphTypeAsync(GraphType alterations, CancellationToken cancellationToken = default);
@@ -85,12 +88,17 @@ GraphQueryLimits, validated inside admission with CG08021.
 
 ## Graph type operations
 
-[GraphType](graph-type.md) is an immutable open declaration with node and edge types. Reads use the
-session snapshot. Mutations validate and commit atomically under schema autocommit:
+[GraphType](graph-type.md) holds the node and edge declarations. Its [mode](graph-type-mode.md)
+defaults to open. Typed SET, ADD, ALTER and selective DROP preserve the mode. Dropping the whole type
+removes its mode. Reads use the session snapshot. Mutations validate and commit atomically under
+schema autocommit.
 
 | Member | Behavior |
 | --- | --- |
 | GetGraphTypeAsync | Returns null for no type; a set empty type is non-null with empty lists |
+| GetGraphTypeModeAsync | Returns `Open`, `Closed` or null when no type is set |
+| CloseGraphTypeAsync | Validates existing nodes, relationships and endpoints before closing. Closing an already closed type succeeds |
+| OpenGraphTypeAsync | Reopens without scanning data. An open type stays open and an absent type stays absent |
 | SetGraphTypeAsync | Replaces the complete type, including edge declarations |
 | AddGraphTypeAsync | Adds new identifying names; existing names refuse; unmentioned elements survive |
 | AlterGraphTypeAsync | Replaces complete declarations of existing names; new names refuse; unmentioned elements survive |
@@ -103,7 +111,9 @@ any node type (CG03011). Existing members of new or tightened node rules are che
 postings; CG03010 leaves the previous type and data unchanged. Missing implied labels are refused,
 never added. Writes enforce implied labels (CG03012), property types and NOT NULL (CG03003),
 including typed creates, INSERT/CREATE, SET/REMOVE and MERGE's final working copy. Multiple matching
-node types all apply. Additional labels, relationship types and properties remain writable.
+node types all apply. Open mode permits additional labels, relationship types and properties.
+Closed mode enforces the matching declarations on every node and relationship. A close that
+finds invalid stored data reports `CG03010` and leaves the prior type and mode in force.
 Edge creates validate source/target identifying labels (CG03013) and property rules (CG03003);
 relationship property writes check properties. Label removal checks affected incident edges;
 label additions do no edge work. Without a current type, no edge-validation work is added.
@@ -159,9 +169,10 @@ failures leave an explicit transaction usable.
 | CG03008 | An index or constraint already uses the database-wide name |
 | CG03009 | Duplicate constraint kind or incompatible property type rule, including a node- or edge-type conflict |
 | CG03010 | Existing data violates the new constraint or proposed graph type; publication rolls back |
-| CG03011 | Invalid graph-type declaration/mutation name, endpoint reference or identifying/implied label overlap |
+| CG03011 | Invalid graph-type declaration/mutation name, endpoint reference, identifying/implied label overlap, or a close with no type set |
 | CG03012 | Node write omits an implied label required by its node type |
 | CG03013 | Relationship or endpoint-label write violates declared source/target node-type membership |
+| CG03014 | A closed write needs a new token, lacks a declared node or edge type, or uses an undeclared label or property |
 | CG03003 | Missing owner, unsupported property type, invalid existing data for a property save, or a nonempty definition requested for DROP |
 
 These conditions have no assigned SQLSTATE. Mutating a schema-owned definition or its child
@@ -176,8 +187,8 @@ transaction; schema writes require autocommit. An aborted transaction refuses wo
 Catalog snapshot changes raise DatabaseTransactionAbortedException with structured CG04007.
 Other deterministic identity/owner/index-target errors raise DatabaseException with CG03003,
 and malformed catalog records use CG06006. Unsupported catalog versions use CG06019 at open;
-only v5 records are admitted, with v4 and earlier refused before any write and no upgrade reader. Metadata records over 8,092 encoded bytes, including
-names and owning schema, use CG02009. These engine exceptions retain ordinary unprefixed
+the engine requires v6 and refuses earlier catalogs before any write. Metadata records over 8,092
+encoded bytes, including names and owning schema, use CG02009. These engine exceptions retain ordinary unprefixed
 messages and their original cause. Disposal during an admitted operation uses CG09019;
 the direct Open/lifetime guard retains ObjectDisposedException. See [diagnostics](../../../../database/graph/language/diagnostics.md).
 
@@ -245,6 +256,8 @@ an explicit transaction active.
 - **Examples** — [Source-backed usage](examples/index.md).
 
 ## Sources
+
+- **Mode operations** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/GraphSchema.ClosedGraphTypes.cs`.
 
 - **Graph types and publication** — `cohesion/resources/Database/Assimalign.Cohesion.Database.Graph/src/GraphSchema.GraphTypes.cs`, `tests/GraphTypeTests.cs`, `tests/GraphTypeReviewRegressionTests.cs` and `tests/GraphTypeSecondReviewTests.cs` under the same project.
 

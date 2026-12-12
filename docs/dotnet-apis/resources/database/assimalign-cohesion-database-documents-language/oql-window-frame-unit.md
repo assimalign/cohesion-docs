@@ -1,6 +1,6 @@
 # OqlWindowFrameUnit
 
-Selects physical positions or ordering peers when locating frame boundaries.
+Selects the unit used to locate window frame boundaries.
 
 Namespace: `Assimalign.Cohesion.Database.Documents.Language`.
 
@@ -9,7 +9,7 @@ Namespace: `Assimalign.Cohesion.Database.Documents.Language`.
 ```csharp
 public enum OqlWindowFrameUnit
 {
-    Rows, Range
+    Rows, Range, Groups
 }
 ```
 
@@ -18,7 +18,13 @@ public enum OqlWindowFrameUnit
 | Value | Effect |
 | --- | --- |
 | `Rows` (0) | Count positions in window order. |
-| `Range` (1) | Use the first or last peer for a current-row bound. Only offset-free bounds are admitted. |
+| `Range` (1) | Measure distance on the ordering key. Include peers at each boundary. |
+| `Groups` (2) | Count distinct peer groups in window order. Include every row of each selected group. |
+
+An offset RANGE requires one effective ORDER BY term. In ascending order, PRECEDING subtracts
+the offset and FOLLOWING adds it. Descending order reverses the arithmetic. NULL and MISSING
+each use their own peer boundary. A Boolean, string, array or object as the current key yields
+an empty offset frame.
 
 ## Example
 
@@ -40,4 +46,4 @@ Console.WriteLine(frame); // RANGE CURRENT ROW
 
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlWindowFrameUnit.cs`.
 - `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents.Language/src/OqlWindowFrame.cs`.
-- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentPlanExecutor.Frames.cs`.
+- `cohesion/resources/Database/Assimalign.Cohesion.Database.Documents/src/Internal/Execution/DocumentWindowBoundaries.cs`.

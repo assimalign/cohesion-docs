@@ -1,6 +1,6 @@
 # GraphType
 
-An immutable, open graph type scoped to one database.
+Holds the immutable node and edge declarations for one database.
 
 Namespace: `Assimalign.Cohesion.Database.Graph`.
 
@@ -25,8 +25,10 @@ compare ordinally and case-sensitively. Construction does not publish a type or 
 
 [GraphSchema](graph-schema.md#graph-type-operations) resolves edge references against the complete
 resulting type, allowing ADD/ALTER fragments. An implied label cannot identify any node type
-(CG03011). Membership derives from identifying labels; additional labels, relationship types
-and properties remain writable. Node and edge rules execute; endpoint membership uses identifying labels (CG03013).
+(CG03011). Membership derives from identifying labels. [GraphTypeMode](graph-type-mode.md)
+determines whether writes can use additional labels, relationship types or properties.
+Read or change the mode through `GraphSchema`. Node and edge rules execute. Endpoint membership
+uses identifying labels (CG03013).
 Property violations use CG03003. Label additions do no edge work; label removals check affected
 incident declared edges. Without a current graph type, writes add no edge-validation work.
 
@@ -35,6 +37,11 @@ incident declared edges. Without a current graph type, writes add no edge-valida
 Following GraphTypeTests:
 
 ```csharp
+using System;
+
+using Assimalign.Cohesion.Database.Graph;
+using Assimalign.Cohesion.Database.Types;
+
 var type = GraphType.Create([
     GraphNodeType.Create("Person", ["Entity"],
         [GraphPropertyType.Create("name", DatabaseType.String, required: true)]),

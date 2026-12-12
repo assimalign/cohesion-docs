@@ -37,6 +37,10 @@ See [lifecycle examples and remedies](design.md#database-creation-open-and-drop)
 
 ## Format refusal
 
+The engine requires graph catalog format 6. It refuses an earlier catalog before writing, with
+`CG06019` in `DatabaseException.Diagnostics`. Recreate databases that have earlier catalog
+records. See [catalog compatibility](catalog-design.md#catalog-v6-compatibility).
+
 OpenDatabaseAsync and enumeration through GetDatabasesAsync can throw DatabaseException for an
 unsupported graph record or tree-registration format. Format 5 is required; older formats produce
 CG06017 in Diagnostics before logical recovery scrub. The public exception is
