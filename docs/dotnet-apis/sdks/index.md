@@ -107,7 +107,7 @@ No SDK generates application-model sources. A resource is managed by one registr
 `<Area>.Hosting.ApplicationModel` package that its area framework carries; a gateway declares its
 model in its own `Program.cs`.
 
-Set `CohesionAppSettingsClass` to opt into strongly typed `appsettings*.json` generation. The public
+Set `CohesionAppSettingsClass` to opt into strongly typed `appconfig*.json` generation. The public
 generated root has an explicit `Bind(IConfiguration)` method suitable for ahead-of-time (AOT)
 compilation. The [base reference](sdk/overview.md) explains shape limits, incremental outputs, and
 diagnostics.

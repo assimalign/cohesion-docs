@@ -17,7 +17,7 @@ The static version snapshot written when the SDK was packed. It defines `$(Cohes
 
 ## `Targets/Assimalign.Cohesion.Sdk.Common.props`
 
-Sets `_CohesionSdk=true` and `_CohesionIntermediateOutputPath`, and marks `appsettings*.json` to
+Sets `_CohesionSdk=true` and `_CohesionIntermediateOutputPath`, and marks `appconfig*.json` to
 copy to build and publish output for a resource-area executable. A consumer's own `None Update`
 still wins.
 

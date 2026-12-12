@@ -9,7 +9,7 @@ Both tasks ship in `Tasks/Assimalign.Cohesion.Sdk.Tasks.dll` and are registered 
 
 | Parameter | Required | Meaning |
 |---|---|---|
-| `AppSettingsFiles` | No | The `appsettings*.json` inputs, merged in ordinal-ignore-case path order. |
+| `AppSettingsFiles` | No | The `appconfig*.json` inputs, merged in ordinal-ignore-case path order. |
 | `AppSettingsNamespace` | Yes | Namespace of the generated types. |
 | `AppSettingsClass` | Yes | Root class name. |
 | `AppSettingsOutputPath` | Yes | Path of the generated C# file. |

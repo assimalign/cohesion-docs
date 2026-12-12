@@ -223,8 +223,8 @@ status and records `request_canceled`; completion callbacks do not run.
 
 `WebApplication.CreateBuilder(args)` loads configuration in increasing precedence:
 
-1. Optional `appsettings.json`.
-2. Optional `appsettings.{Environment}.json`.
+1. Optional `appconfig.json`.
+2. Optional `appconfig.{Environment}.json`.
 3. Deployment settings, including `COHESION_CONFIG__` variables or their ambient equivalents.
 4. Command-line arguments.
 
@@ -238,8 +238,12 @@ The web root, which `UseStaticFiles()` serves, is `wwwroot` under the content ro
 `WebApplicationOptions.WebRootPath` names another directory. The content root itself is never
 served.
 
-`Local` selects `appsettings.Local.json`; `Development` selects `appsettings.Development.json`.
+`Local` selects `appconfig.Local.json`; `Development` selects `appconfig.Development.json`.
 They are distinct environments. The default remains `Production`.
+
+The files are `appconfig*.json`, not ASP.NET Core's `appsettings*.json`, so a Cohesion application
+does not share its configuration file name with ASP.NET Core tooling. An `appsettings*.json` file is
+not loaded: rename it to `appconfig*.json` when moving an application to this version.
 
 ## Listeners and TLS
 
@@ -472,7 +476,7 @@ A certificate file's leaf is the PEM file's first certificate, or the PFX entry 
 private key; the rest of the file is its chain. A relative path resolves against the content root.
 The leaf must carry its private key and be inside its validity window, and a file that cannot be
 read or decoded fails with an error naming the endpoint and the path. A `Password` in a checked-in
-`appsettings.json` is plaintext; supply it as a deployment setting, for example
+`appconfig.json` is plaintext; supply it as a deployment setting, for example
 `COHESION_CONFIG__Http__Endpoints__Quic__Certificate__Password`, or on the command line.
 
 Configuration cannot carry a validation callback, so a `ClientCertificateMode` endpoint accepts a
